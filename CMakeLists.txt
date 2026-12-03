@@ -1,0 +1,19 @@
+cmake_minimum_required(VERSION 3.20)
+project(PixelForge LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+find_package(raylib CONFIG REQUIRED)
+
+add_executable(PixelForge
+    src/main.cpp
+)
+
+target_compile_options(PixelForge PRIVATE -Wall -Wextra)
+target_link_libraries(PixelForge PRIVATE raylib)
+
+# Release builds open without a console window.
+if(CMAKE_BUILD_TYPE STREQUAL "Release")
+    set_target_properties(PixelForge PROPERTIES WIN32_EXECUTABLE TRUE)
+endif()
