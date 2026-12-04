@@ -1,6 +1,8 @@
+#include <cmath>
 #include <raylib.h>
 
 #include "canvas.h"
+#include "tools.h"
 
 using namespace std;
 
@@ -10,40 +12,27 @@ const int MIN_WINDOW_WIDTH = 960;
 const int MIN_WINDOW_HEIGHT = 640;
 const int TARGET_FPS = 60;
 
-const int TEST_CANVAS_SIZE = 16;
-const int PREVIEW_ZOOM = 24;
+const int INITIAL_CANVAS_SIZE = 32;
+const int PREVIEW_ZOOM = 16;
 const int CHECKER_SIZE = 16;
+const int DEFAULT_BRUSH_SIZE = 1;
 
 const Color BACKGROUND_COLOR = { 30, 30, 36, 255 };
 const Color CHECKER_LIGHT = { 215, 215, 220, 255 };
 const Color CHECKER_DARK = { 175, 175, 182, 255 };
 const Color BORDER_COLOR = { 90, 90, 105, 255 };
+const Color PENCIL_COLOR = { 230, 65, 65, 255 };
 
-// Paints a few sample pixels to verify sharpness and transparency.
-void paintTestPixels(Canvas& canvas)
+// Converts a window mouse position into a canvas pixel and reports if it is inside.
+bool screenToCanvas(Vector2 screenPosition, Vector2 canvasOrigin, float zoom, const Canvas& canvas, Point& pixel)
 {
-    const Color red = { 220, 60, 60, 255 };
-    const Color green = { 60, 190, 90, 255 };
-    const Color blue = { 65, 130, 235, 255 };
-    const Color halfYellow = { 245, 210, 50, 140 };
+    float localX = (screenPosition.x - canvasOrigin.x) / zoom;
+    float localY = (screenPosition.y - canvasOrigin.y) / zoom;
 
-    canvas.setPixel(3, 3, red);
-    canvas.setPixel(4, 3, red);
-    canvas.setPixel(5, 3, red);
-    canvas.setPixel(4, 2, red);
-    canvas.setPixel(4, 4, red);
+    pixel.x = static_cast<int>(floor(localX));
+    pixel.y = static_cast<int>(floor(localY));
 
-    canvas.setPixel(10, 4, green);
-    canvas.setPixel(11, 4, green);
-    canvas.setPixel(10, 5, green);
-    canvas.setPixel(11, 5, green);
-
-    canvas.setPixel(2, 11, blue);
-    canvas.setPixel(3, 12, blue);
-    canvas.setPixel(4, 13, blue);
-
-    canvas.setPixel(8, 10, halfYellow);
-    canvas.setPixel(9, 10, halfYellow);
+    return canvas.isInside(pixel.x, pixel.y);
 }
 
 // Draws a checkerboard behind the canvas so transparent pixels are visible.
@@ -83,7 +72,7 @@ void drawCheckerboard(int originX, int originY, int areaWidth, int areaHeight)
     }
 }
 
-// Opens the PixelForge window and displays a test Canvas over a checkerboard.
+// Opens the PixelForge window and lets the user paint with the pencil tool.
 int main()
 {
     SetConfigFlags(FLAG_WINDOW_RESIZABLE);
@@ -92,13 +81,15 @@ int main()
     SetExitKey(KEY_NULL);
     SetTargetFPS(TARGET_FPS);
 
-    Canvas canvas(TEST_CANVAS_SIZE, TEST_CANVAS_SIZE);
-    paintTestPixels(canvas);
+    Canvas canvas(INITIAL_CANVAS_SIZE, INITIAL_CANVAS_SIZE);
 
     Image blankImage = GenImageColor(canvas.getWidth(), canvas.getHeight(), BLANK);
     Texture2D canvasTexture = LoadTextureFromImage(blankImage);
     UnloadImage(blankImage);
     SetTextureFilter(canvasTexture, TEXTURE_FILTER_POINT);
+
+    bool isDrawing = false;
+    Point previousPixel = { 0, 0 };
 
     while (!WindowShouldClose())
     {
@@ -107,6 +98,28 @@ int main()
         int originX = (GetScreenWidth() - canvasScreenWidth) / 2;
         int originY = (GetScreenHeight() - canvasScreenHeight) / 2;
         Vector2 origin = { static_cast<float>(originX), static_cast<float>(originY) };
+
+        Point mousePixel = { 0, 0 };
+        bool isInside = screenToCanvas(GetMousePosition(), origin, static_cast<float>(PREVIEW_ZOOM), canvas, mousePixel);
+
+        if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && isInside)
+        {
+            isDrawing = true;
+            drawPencil(canvas, mousePixel, PENCIL_COLOR, DEFAULT_BRUSH_SIZE);
+            previousPixel = mousePixel;
+        }
+        else if (isDrawing)
+        {
+            if (!IsMouseButtonDown(MOUSE_BUTTON_LEFT))
+            {
+                isDrawing = false;
+            }
+            else
+            {
+                drawLine(canvas, previousPixel, mousePixel, PENCIL_COLOR, DEFAULT_BRUSH_SIZE);
+                previousPixel = mousePixel;
+            }
+        }
 
         UpdateTexture(canvasTexture, canvas.getPixels().data());
 

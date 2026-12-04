@@ -9,6 +9,7 @@ find_package(raylib CONFIG REQUIRED)
 add_executable(PixelForge
     src/main.cpp
     src/canvas.cpp
+    src/tools.cpp
 )
 
 target_compile_options(PixelForge PRIVATE -Wall -Wextra)
