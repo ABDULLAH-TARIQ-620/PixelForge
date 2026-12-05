@@ -1,8 +1,6 @@
-#include <cmath>
 #include <raylib.h>
 
-#include "canvas.h"
-#include "tools.h"
+#include "editor.h"
 
 using namespace std;
 
@@ -12,28 +10,16 @@ const int MIN_WINDOW_WIDTH = 960;
 const int MIN_WINDOW_HEIGHT = 640;
 const int TARGET_FPS = 60;
 
-const int INITIAL_CANVAS_SIZE = 32;
-const int PREVIEW_ZOOM = 16;
 const int CHECKER_SIZE = 16;
-const int DEFAULT_BRUSH_SIZE = 1;
+const int INFO_TEXT_SIZE = 18;
+const int INFO_MARGIN = 12;
+const float KEY_PAN_SPEED = 8.0f;
 
 const Color BACKGROUND_COLOR = { 30, 30, 36, 255 };
 const Color CHECKER_LIGHT = { 215, 215, 220, 255 };
 const Color CHECKER_DARK = { 175, 175, 182, 255 };
 const Color BORDER_COLOR = { 90, 90, 105, 255 };
-const Color PENCIL_COLOR = { 230, 65, 65, 255 };
-
-// Converts a window mouse position into a canvas pixel and reports if it is inside.
-bool screenToCanvas(Vector2 screenPosition, Vector2 canvasOrigin, float zoom, const Canvas& canvas, Point& pixel)
-{
-    float localX = (screenPosition.x - canvasOrigin.x) / zoom;
-    float localY = (screenPosition.y - canvasOrigin.y) / zoom;
-
-    pixel.x = static_cast<int>(floor(localX));
-    pixel.y = static_cast<int>(floor(localY));
-
-    return canvas.isInside(pixel.x, pixel.y);
-}
+const Color INFO_TEXT_COLOR = { 225, 225, 232, 255 };
 
 // Draws a checkerboard behind the canvas so transparent pixels are visible.
 void drawCheckerboard(int originX, int originY, int areaWidth, int areaHeight)
@@ -72,7 +58,82 @@ void drawCheckerboard(int originX, int originY, int areaWidth, int areaHeight)
     }
 }
 
-// Opens the PixelForge window and lets the user paint with the pencil tool.
+// Processes keyboard shortcuts for tools, brush size, and view fitting.
+void handleShortcuts(Editor& editor, Rectangle drawingArea)
+{
+    if (IsKeyPressed(KEY_P))
+    {
+        editor.setTool(ToolType::Pencil);
+    }
+
+    if (IsKeyPressed(KEY_E))
+    {
+        editor.setTool(ToolType::Eraser);
+    }
+
+    if (IsKeyPressed(KEY_LEFT_BRACKET))
+    {
+        editor.changeBrushSize(-1);
+    }
+
+    if (IsKeyPressed(KEY_RIGHT_BRACKET))
+    {
+        editor.changeBrushSize(1);
+    }
+
+    if (IsKeyPressed(KEY_ZERO) || IsKeyPressed(KEY_KP_0))
+    {
+        editor.fitToArea(drawingArea);
+    }
+
+    Vector2 center = {
+        drawingArea.x + drawingArea.width / 2.0f,
+        drawingArea.y + drawingArea.height / 2.0f
+    };
+
+    if (IsKeyPressed(KEY_EQUAL) || IsKeyPressed(KEY_KP_ADD))
+    {
+        editor.zoomAt(center, 1);
+    }
+
+    if (IsKeyPressed(KEY_MINUS) || IsKeyPressed(KEY_KP_SUBTRACT))
+    {
+        editor.zoomAt(center, -1);
+    }
+}
+
+// Pans the canvas smoothly when the user holds the arrow keys.
+void handleKeyboardPan(Editor& editor)
+{
+    Vector2 movement = { 0.0f, 0.0f };
+
+    if (IsKeyDown(KEY_LEFT))
+    {
+        movement.x += KEY_PAN_SPEED;
+    }
+
+    if (IsKeyDown(KEY_RIGHT))
+    {
+        movement.x -= KEY_PAN_SPEED;
+    }
+
+    if (IsKeyDown(KEY_UP))
+    {
+        movement.y += KEY_PAN_SPEED;
+    }
+
+    if (IsKeyDown(KEY_DOWN))
+    {
+        movement.y -= KEY_PAN_SPEED;
+    }
+
+    if (movement.x != 0.0f || movement.y != 0.0f)
+    {
+        editor.pan(movement);
+    }
+}
+
+// Opens the PixelForge window and connects input to the Editor.
 int main()
 {
     SetConfigFlags(FLAG_WINDOW_RESIZABLE);
@@ -81,53 +142,95 @@ int main()
     SetExitKey(KEY_NULL);
     SetTargetFPS(TARGET_FPS);
 
-    Canvas canvas(INITIAL_CANVAS_SIZE, INITIAL_CANVAS_SIZE);
+    Editor editor;
+    Rectangle drawingArea = { 0.0f, 0.0f, static_cast<float>(GetScreenWidth()), static_cast<float>(GetScreenHeight()) };
+    editor.fitToArea(drawingArea);
 
-    Image blankImage = GenImageColor(canvas.getWidth(), canvas.getHeight(), BLANK);
+    const Canvas& initialCanvas = editor.getVisibleCanvas();
+    Image blankImage = GenImageColor(initialCanvas.getWidth(), initialCanvas.getHeight(), BLANK);
     Texture2D canvasTexture = LoadTextureFromImage(blankImage);
     UnloadImage(blankImage);
     SetTextureFilter(canvasTexture, TEXTURE_FILTER_POINT);
 
-    bool isDrawing = false;
-    Point previousPixel = { 0, 0 };
-
     while (!WindowShouldClose())
     {
-        int canvasScreenWidth = canvas.getWidth() * PREVIEW_ZOOM;
-        int canvasScreenHeight = canvas.getHeight() * PREVIEW_ZOOM;
-        int originX = (GetScreenWidth() - canvasScreenWidth) / 2;
-        int originY = (GetScreenHeight() - canvasScreenHeight) / 2;
-        Vector2 origin = { static_cast<float>(originX), static_cast<float>(originY) };
+        drawingArea.width = static_cast<float>(GetScreenWidth());
+        drawingArea.height = static_cast<float>(GetScreenHeight());
 
-        Point mousePixel = { 0, 0 };
-        bool isInside = screenToCanvas(GetMousePosition(), origin, static_cast<float>(PREVIEW_ZOOM), canvas, mousePixel);
-
-        if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && isInside)
+        if (IsWindowResized())
         {
-            isDrawing = true;
-            drawPencil(canvas, mousePixel, PENCIL_COLOR, DEFAULT_BRUSH_SIZE);
-            previousPixel = mousePixel;
+            editor.fitToArea(drawingArea);
         }
-        else if (isDrawing)
+
+        Vector2 mousePosition = GetMousePosition();
+        Point mousePixel = { 0, 0 };
+        bool isInside = editor.screenToCanvas(mousePosition, mousePixel);
+        bool isPanning = IsMouseButtonDown(MOUSE_BUTTON_MIDDLE)
+            || (IsKeyDown(KEY_SPACE) && IsMouseButtonDown(MOUSE_BUTTON_LEFT));
+
+        if (!editor.isDrawing())
+        {
+            handleShortcuts(editor, drawingArea);
+            handleKeyboardPan(editor);
+
+            float wheel = GetMouseWheelMove();
+            if (wheel > 0.0f)
+            {
+                editor.zoomAt(mousePosition, 1);
+            }
+            else if (wheel < 0.0f)
+            {
+                editor.zoomAt(mousePosition, -1);
+            }
+
+            if (isPanning)
+            {
+                editor.pan(GetMouseDelta());
+            }
+        }
+
+        if (!isPanning && !IsKeyDown(KEY_SPACE) && IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && isInside)
+        {
+            editor.beginStroke(mousePixel);
+        }
+        else if (editor.isDrawing())
         {
             if (!IsMouseButtonDown(MOUSE_BUTTON_LEFT))
             {
-                isDrawing = false;
+                editor.endStroke();
             }
             else
             {
-                drawLine(canvas, previousPixel, mousePixel, PENCIL_COLOR, DEFAULT_BRUSH_SIZE);
-                previousPixel = mousePixel;
+                editor.continueStroke(mousePixel);
             }
         }
 
-        UpdateTexture(canvasTexture, canvas.getPixels().data());
+        const Canvas& visibleCanvas = editor.getVisibleCanvas();
+        int zoom = editor.getZoom();
+        Vector2 origin = editor.getOrigin();
+        int originX = static_cast<int>(origin.x);
+        int originY = static_cast<int>(origin.y);
+        int canvasScreenWidth = visibleCanvas.getWidth() * zoom;
+        int canvasScreenHeight = visibleCanvas.getHeight() * zoom;
+
+        UpdateTexture(canvasTexture, visibleCanvas.getPixels().data());
+
+        const char* toolName = "Pencil";
+        if (editor.getTool() == ToolType::Eraser)
+        {
+            toolName = "Eraser";
+        }
 
         BeginDrawing();
         ClearBackground(BACKGROUND_COLOR);
         drawCheckerboard(originX, originY, canvasScreenWidth, canvasScreenHeight);
-        DrawTextureEx(canvasTexture, origin, 0.0f, static_cast<float>(PREVIEW_ZOOM), WHITE);
+        DrawTextureEx(canvasTexture, origin, 0.0f, static_cast<float>(zoom), WHITE);
         DrawRectangleLines(originX - 1, originY - 1, canvasScreenWidth + 2, canvasScreenHeight + 2, BORDER_COLOR);
+        DrawText(
+            TextFormat("Tool: %s | Size: %d | Zoom: %dx   (P: Pencil, E: Eraser, [ ]: Size, =/-: Zoom, Arrows: Pan, 0: Fit)",
+                toolName, editor.getBrushSize(), zoom),
+            INFO_MARGIN, INFO_MARGIN, INFO_TEXT_SIZE, INFO_TEXT_COLOR
+        );
         EndDrawing();
     }
 

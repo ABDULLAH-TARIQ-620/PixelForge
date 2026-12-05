@@ -10,6 +10,7 @@ add_executable(PixelForge
     src/main.cpp
     src/canvas.cpp
     src/tools.cpp
+    src/editor.cpp
 )
 
 target_compile_options(PixelForge PRIVATE -Wall -Wextra)
