@@ -163,6 +163,19 @@ int Editor::getBrushSize() const
     return BRUSH_SIZES[brushSizeIndex];
 }
 
+// Selects the matching brush width if it exists in BRUSH_SIZES.
+void Editor::setBrushSize(int brushWidth)
+{
+    for (int i = 0; i < BRUSH_SIZE_COUNT; i++)
+    {
+        if (BRUSH_SIZES[i] == brushWidth)
+        {
+            brushSizeIndex = i;
+            return;
+        }
+    }
+}
+
 // Steps the brush size down (direction = -1) or up (direction = 1).
 void Editor::changeBrushSize(int direction)
 {

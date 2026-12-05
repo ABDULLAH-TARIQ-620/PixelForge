@@ -1,6 +1,8 @@
 #include <raylib.h>
 
 #include "editor.h"
+#include "theme.h"
+#include "ui.h"
 
 using namespace std;
 
@@ -9,17 +11,18 @@ const int WINDOW_HEIGHT = 700;
 const int MIN_WINDOW_WIDTH = 960;
 const int MIN_WINDOW_HEIGHT = 640;
 const int TARGET_FPS = 60;
-
-const int CHECKER_SIZE = 16;
-const int INFO_TEXT_SIZE = 18;
-const int INFO_MARGIN = 12;
 const float KEY_PAN_SPEED = 8.0f;
 
-const Color BACKGROUND_COLOR = { 30, 30, 36, 255 };
-const Color CHECKER_LIGHT = { 215, 215, 220, 255 };
-const Color CHECKER_DARK = { 175, 175, 182, 255 };
-const Color BORDER_COLOR = { 90, 90, 105, 255 };
-const Color INFO_TEXT_COLOR = { 225, 225, 232, 255 };
+// Computes the drawing area rectangle inside the window panels.
+Rectangle computeDrawingArea()
+{
+    return Rectangle{
+        static_cast<float>(TOOLBAR_WIDTH),
+        static_cast<float>(TOP_BAR_HEIGHT),
+        static_cast<float>(GetScreenWidth() - TOOLBAR_WIDTH),
+        static_cast<float>(GetScreenHeight() - TOP_BAR_HEIGHT)
+    };
+}
 
 // Draws a checkerboard behind the canvas so transparent pixels are visible.
 void drawCheckerboard(int originX, int originY, int areaWidth, int areaHeight)
@@ -58,7 +61,7 @@ void drawCheckerboard(int originX, int originY, int areaWidth, int areaHeight)
     }
 }
 
-// Processes keyboard shortcuts for tools, brush size, and view fitting.
+// Processes keyboard shortcuts for tools, brush size, zoom, and fit.
 void handleShortcuts(Editor& editor, Rectangle drawingArea)
 {
     if (IsKeyPressed(KEY_P))
@@ -133,7 +136,80 @@ void handleKeyboardPan(Editor& editor)
     }
 }
 
-// Opens the PixelForge window and connects input to the Editor.
+// Handles mouse input for zooming, panning, and painting inside the drawing area.
+void handleCanvasInput(Editor& editor, Rectangle drawingArea)
+{
+    Vector2 mousePosition = GetMousePosition();
+    bool isInDrawingArea = CheckCollisionPointRec(mousePosition, drawingArea);
+    Point mousePixel = { 0, 0 };
+    bool isInsidePixel = editor.screenToCanvas(mousePosition, mousePixel);
+    bool isPanning = IsMouseButtonDown(MOUSE_BUTTON_MIDDLE)
+        || (IsKeyDown(KEY_SPACE) && IsMouseButtonDown(MOUSE_BUTTON_LEFT));
+
+    if (!editor.isDrawing())
+    {
+        if (isInDrawingArea)
+        {
+            float wheel = GetMouseWheelMove();
+            if (wheel > 0.0f)
+            {
+                editor.zoomAt(mousePosition, 1);
+            }
+            else if (wheel < 0.0f)
+            {
+                editor.zoomAt(mousePosition, -1);
+            }
+        }
+
+        if (isPanning && isInDrawingArea)
+        {
+            editor.pan(GetMouseDelta());
+        }
+    }
+
+    if (!isPanning && !IsKeyDown(KEY_SPACE) && IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && isInDrawingArea && isInsidePixel)
+    {
+        editor.beginStroke(mousePixel);
+    }
+    else if (editor.isDrawing())
+    {
+        if (!IsMouseButtonDown(MOUSE_BUTTON_LEFT))
+        {
+            editor.endStroke();
+        }
+        else
+        {
+            editor.continueStroke(mousePixel);
+        }
+    }
+}
+
+// Draws the checkerboard, zoomed canvas texture, and border inside drawingArea.
+void drawCanvasArea(const Editor& editor, Texture2D canvasTexture, Rectangle drawingArea)
+{
+    const Canvas& visibleCanvas = editor.getVisibleCanvas();
+    int zoom = editor.getZoom();
+    Vector2 origin = editor.getOrigin();
+    int originX = static_cast<int>(origin.x);
+    int originY = static_cast<int>(origin.y);
+    int canvasScreenWidth = visibleCanvas.getWidth() * zoom;
+    int canvasScreenHeight = visibleCanvas.getHeight() * zoom;
+
+    BeginScissorMode(
+        static_cast<int>(drawingArea.x),
+        static_cast<int>(drawingArea.y),
+        static_cast<int>(drawingArea.width),
+        static_cast<int>(drawingArea.height)
+    );
+
+    drawCheckerboard(originX, originY, canvasScreenWidth, canvasScreenHeight);
+    DrawTextureEx(canvasTexture, origin, 0.0f, static_cast<float>(zoom), WHITE);
+    DrawRectangleLines(originX - 1, originY - 1, canvasScreenWidth + 2, canvasScreenHeight + 2, CANVAS_BORDER);
+
+    EndScissorMode();
+}
+
+// Opens the PixelForge window and runs the editor loop.
 int main()
 {
     SetConfigFlags(FLAG_WINDOW_RESIZABLE);
@@ -143,7 +219,7 @@ int main()
     SetTargetFPS(TARGET_FPS);
 
     Editor editor;
-    Rectangle drawingArea = { 0.0f, 0.0f, static_cast<float>(GetScreenWidth()), static_cast<float>(GetScreenHeight()) };
+    Rectangle drawingArea = computeDrawingArea();
     editor.fitToArea(drawingArea);
 
     const Canvas& initialCanvas = editor.getVisibleCanvas();
@@ -154,83 +230,36 @@ int main()
 
     while (!WindowShouldClose())
     {
-        drawingArea.width = static_cast<float>(GetScreenWidth());
-        drawingArea.height = static_cast<float>(GetScreenHeight());
+        drawingArea = computeDrawingArea();
 
         if (IsWindowResized())
         {
             editor.fitToArea(drawingArea);
         }
 
-        Vector2 mousePosition = GetMousePosition();
-        Point mousePixel = { 0, 0 };
-        bool isInside = editor.screenToCanvas(mousePosition, mousePixel);
-        bool isPanning = IsMouseButtonDown(MOUSE_BUTTON_MIDDLE)
-            || (IsKeyDown(KEY_SPACE) && IsMouseButtonDown(MOUSE_BUTTON_LEFT));
-
         if (!editor.isDrawing())
         {
             handleShortcuts(editor, drawingArea);
             handleKeyboardPan(editor);
-
-            float wheel = GetMouseWheelMove();
-            if (wheel > 0.0f)
-            {
-                editor.zoomAt(mousePosition, 1);
-            }
-            else if (wheel < 0.0f)
-            {
-                editor.zoomAt(mousePosition, -1);
-            }
-
-            if (isPanning)
-            {
-                editor.pan(GetMouseDelta());
-            }
         }
 
-        if (!isPanning && !IsKeyDown(KEY_SPACE) && IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && isInside)
-        {
-            editor.beginStroke(mousePixel);
-        }
-        else if (editor.isDrawing())
-        {
-            if (!IsMouseButtonDown(MOUSE_BUTTON_LEFT))
-            {
-                editor.endStroke();
-            }
-            else
-            {
-                editor.continueStroke(mousePixel);
-            }
-        }
+        handleCanvasInput(editor, drawingArea);
 
-        const Canvas& visibleCanvas = editor.getVisibleCanvas();
-        int zoom = editor.getZoom();
-        Vector2 origin = editor.getOrigin();
-        int originX = static_cast<int>(origin.x);
-        int originY = static_cast<int>(origin.y);
-        int canvasScreenWidth = visibleCanvas.getWidth() * zoom;
-        int canvasScreenHeight = visibleCanvas.getHeight() * zoom;
+        UpdateTexture(canvasTexture, editor.getVisibleCanvas().getPixels().data());
 
-        UpdateTexture(canvasTexture, visibleCanvas.getPixels().data());
-
-        const char* toolName = "Pencil";
-        if (editor.getTool() == ToolType::Eraser)
-        {
-            toolName = "Eraser";
-        }
+        Rectangle topBar = { 0.0f, 0.0f, static_cast<float>(GetScreenWidth()), static_cast<float>(TOP_BAR_HEIGHT) };
+        Rectangle toolbar = {
+            0.0f,
+            static_cast<float>(TOP_BAR_HEIGHT),
+            static_cast<float>(TOOLBAR_WIDTH),
+            static_cast<float>(GetScreenHeight() - TOP_BAR_HEIGHT)
+        };
 
         BeginDrawing();
-        ClearBackground(BACKGROUND_COLOR);
-        drawCheckerboard(originX, originY, canvasScreenWidth, canvasScreenHeight);
-        DrawTextureEx(canvasTexture, origin, 0.0f, static_cast<float>(zoom), WHITE);
-        DrawRectangleLines(originX - 1, originY - 1, canvasScreenWidth + 2, canvasScreenHeight + 2, BORDER_COLOR);
-        DrawText(
-            TextFormat("Tool: %s | Size: %d | Zoom: %dx   (P: Pencil, E: Eraser, [ ]: Size, =/-: Zoom, Arrows: Pan, 0: Fit)",
-                toolName, editor.getBrushSize(), zoom),
-            INFO_MARGIN, INFO_MARGIN, INFO_TEXT_SIZE, INFO_TEXT_COLOR
-        );
+        ClearBackground(THEME_BG);
+        drawCanvasArea(editor, canvasTexture, drawingArea);
+        drawToolbar(toolbar, editor);
+        drawTopBar(topBar, editor, drawingArea);
         EndDrawing();
     }
 

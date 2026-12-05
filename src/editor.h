@@ -39,6 +39,7 @@ public:
     ToolType getTool() const;
     void setTool(ToolType tool);
     int getBrushSize() const;
+    void setBrushSize(int brushWidth);
     void changeBrushSize(int direction);
     int getZoom() const;
     Vector2 getOrigin() const;
