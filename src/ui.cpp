@@ -1,9 +1,51 @@
+#include <cmath>
 #include <raylib.h>
 
 #include "theme.h"
 #include "ui.h"
 
 using namespace std;
+
+const int PALETTE_COLUMNS = 4;
+const int SWATCH_CHECKER_SIZE = 8;
+const float SLIDER_HEIGHT = 24.0f;
+
+// Draws a checkerboard inside the given rectangle using squareSize tiles.
+void drawCheckerboard(int originX, int originY, int areaWidth, int areaHeight, int squareSize)
+{
+    int rows = (areaHeight + squareSize - 1) / squareSize;
+    int columns = (areaWidth + squareSize - 1) / squareSize;
+
+    for (int row = 0; row < rows; row++)
+    {
+        for (int col = 0; col < columns; col++)
+        {
+            int drawX = originX + col * squareSize;
+            int drawY = originY + row * squareSize;
+            int rectWidth = squareSize;
+            int rectHeight = squareSize;
+
+            if (drawX + rectWidth > originX + areaWidth)
+            {
+                rectWidth = (originX + areaWidth) - drawX;
+            }
+
+            if (drawY + rectHeight > originY + areaHeight)
+            {
+                rectHeight = (originY + areaHeight) - drawY;
+            }
+
+            Color squareColor = CHECKER_DARK;
+
+            if ((row + col) % 2 == 0)
+            {
+                squareColor = CHECKER_LIGHT;
+            }
+
+            DrawRectangle(drawX, drawY, rectWidth, rectHeight, squareColor);
+        }
+    }
+}
 
 // Draws one button and returns true on the frame the user clicks it.
 bool drawButton(Rectangle bounds, const char* label, bool isSelected)
@@ -36,7 +78,7 @@ bool drawButton(Rectangle bounds, const char* label, bool isSelected)
 }
 
 // Draws the top bar with the app title and view zoom controls.
-void drawTopBar(Rectangle bounds, Editor& editor, Rectangle drawingArea)
+void drawTopBar(Rectangle bounds, Editor& editor, Rectangle drawingArea, bool canClick)
 {
     DrawRectangleRec(bounds, THEME_PANEL);
     DrawRectangle(0, static_cast<int>(bounds.height) - 1, static_cast<int>(bounds.width), 1, THEME_PANEL_BORDER);
@@ -60,8 +102,6 @@ void drawTopBar(Rectangle bounds, Editor& editor, Rectangle drawingArea)
         drawingArea.y + drawingArea.height / 2.0f
     };
 
-    bool canClick = !editor.isDrawing();
-
     if (drawButton(zoomOutButton, "-", false) && canClick)
     {
         editor.zoomAt(areaCenter, -1);
@@ -79,7 +119,7 @@ void drawTopBar(Rectangle bounds, Editor& editor, Rectangle drawingArea)
 }
 
 // Draws the left toolbar with tool buttons and brush size buttons.
-void drawToolbar(Rectangle bounds, Editor& editor)
+void drawToolbar(Rectangle bounds, Editor& editor, bool canClick)
 {
     DrawRectangleRec(bounds, THEME_PANEL);
     DrawRectangle(
@@ -92,7 +132,6 @@ void drawToolbar(Rectangle bounds, Editor& editor)
 
     float buttonWidth = bounds.width - static_cast<float>(PANEL_PADDING * 2);
     float currentY = bounds.y + static_cast<float>(PANEL_PADDING);
-    bool canClick = !editor.isDrawing();
 
     DrawText("TOOLS", PANEL_PADDING, static_cast<int>(currentY), 12, THEME_TEXT_DIM);
     currentY += 20.0f;
@@ -108,6 +147,13 @@ void drawToolbar(Rectangle bounds, Editor& editor)
     if (drawButton(eraserButton, "Eraser", editor.getTool() == ToolType::Eraser) && canClick)
     {
         editor.setTool(ToolType::Eraser);
+    }
+    currentY += static_cast<float>(BUTTON_HEIGHT + BUTTON_GAP);
+
+    Rectangle pickerButton = { static_cast<float>(PANEL_PADDING), currentY, buttonWidth, static_cast<float>(BUTTON_HEIGHT) };
+    if (drawButton(pickerButton, "Picker", editor.getTool() == ToolType::Eyedropper) && canClick)
+    {
+        editor.setTool(ToolType::Eyedropper);
     }
     currentY += static_cast<float>(BUTTON_HEIGHT + PANEL_PADDING * 2);
 
@@ -127,4 +173,155 @@ void drawToolbar(Rectangle bounds, Editor& editor)
 
         currentY += static_cast<float>(BUTTON_HEIGHT + BUTTON_GAP);
     }
+}
+
+// Draws one color preview box over a mini checkerboard.
+static void drawColorSwatchBox(Rectangle bounds, Color color, const char* label)
+{
+    drawCheckerboard(
+        static_cast<int>(bounds.x),
+        static_cast<int>(bounds.y),
+        static_cast<int>(bounds.width),
+        static_cast<int>(bounds.height),
+        SWATCH_CHECKER_SIZE
+    );
+    DrawRectangleRec(bounds, color);
+    DrawRectangleLinesEx(bounds, 2.0f, THEME_PANEL_BORDER);
+    DrawText(label, static_cast<int>(bounds.x), static_cast<int>(bounds.y + bounds.height + 4.0f), 12, THEME_TEXT_DIM);
+}
+
+// Draws one RGBA channel slider and updates value while dragged.
+static void drawChannelSlider(Rectangle bounds, const char* label, unsigned char& value, Color fillColor, int sliderId, int& activeSlider, bool canInteract)
+{
+    DrawText(label, static_cast<int>(bounds.x), static_cast<int>(bounds.y + 4.0f), UI_FONT_SIZE, THEME_TEXT);
+
+    Rectangle track = { bounds.x + 22.0f, bounds.y + 4.0f, bounds.width - 66.0f, 16.0f };
+    Vector2 mousePosition = GetMousePosition();
+
+    if (canInteract && activeSlider == -1 && CheckCollisionPointRec(mousePosition, track) && IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
+    {
+        activeSlider = sliderId;
+    }
+
+    if (activeSlider == sliderId)
+    {
+        if (!IsMouseButtonDown(MOUSE_BUTTON_LEFT))
+        {
+            activeSlider = -1;
+        }
+        else
+        {
+            float ratio = (mousePosition.x - track.x) / track.width;
+            if (ratio < 0.0f)
+            {
+                ratio = 0.0f;
+            }
+            if (ratio > 1.0f)
+            {
+                ratio = 1.0f;
+            }
+            value = static_cast<unsigned char>(round(ratio * 255.0f));
+        }
+    }
+
+    DrawRectangleRec(track, THEME_BUTTON);
+    float filledWidth = (static_cast<float>(value) / 255.0f) * track.width;
+    DrawRectangleRec(Rectangle{ track.x, track.y, filledWidth, track.height }, fillColor);
+    DrawRectangleLinesEx(track, 1.0f, THEME_PANEL_BORDER);
+
+    DrawText(TextFormat("%d", value), static_cast<int>(track.x + track.width + 8.0f), static_cast<int>(bounds.y + 4.0f), UI_FONT_SIZE, THEME_TEXT);
+}
+
+// Draws the 4x4 palette grid and applies left/right clicks to primary/secondary colors.
+static void drawPaletteGrid(float startX, float startY, float panelInnerWidth, Editor& editor, bool canInteract)
+{
+    float gap = 6.0f;
+    float swatchSize = (panelInnerWidth - gap * static_cast<float>(PALETTE_COLUMNS - 1)) / static_cast<float>(PALETTE_COLUMNS);
+    Vector2 mousePosition = GetMousePosition();
+
+    for (int i = 0; i < PALETTE_COUNT; i++)
+    {
+        int row = i / PALETTE_COLUMNS;
+        int col = i % PALETTE_COLUMNS;
+        Rectangle swatch = {
+            startX + static_cast<float>(col) * (swatchSize + gap),
+            startY + static_cast<float>(row) * (swatchSize + gap),
+            swatchSize,
+            swatchSize
+        };
+
+        Color swatchColor = PALETTE_COLORS[i];
+        DrawRectangleRec(swatch, swatchColor);
+
+        Color borderColor = THEME_PANEL_BORDER;
+        float borderWidth = 1.0f;
+        if (sameColor(swatchColor, editor.getPrimaryColor()))
+        {
+            borderColor = THEME_ACCENT;
+            borderWidth = 2.0f;
+        }
+        else if (sameColor(swatchColor, editor.getSecondaryColor()))
+        {
+            borderColor = THEME_TEXT;
+            borderWidth = 2.0f;
+        }
+
+        DrawRectangleLinesEx(swatch, borderWidth, borderColor);
+
+        if (canInteract && CheckCollisionPointRec(mousePosition, swatch))
+        {
+            if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
+            {
+                editor.setPrimaryColor(swatchColor);
+            }
+            else if (IsMouseButtonPressed(MOUSE_BUTTON_RIGHT))
+            {
+                editor.setSecondaryColor(swatchColor);
+            }
+        }
+    }
+}
+
+// Draws the right color panel with active swatches, swap button, palette, and RGBA sliders.
+void drawColorPanel(Rectangle bounds, Editor& editor, int& activeSlider, bool canInteract)
+{
+    DrawRectangleRec(bounds, THEME_PANEL);
+    DrawRectangle(static_cast<int>(bounds.x), static_cast<int>(bounds.y), 1, static_cast<int>(bounds.height), THEME_PANEL_BORDER);
+
+    float startX = bounds.x + static_cast<float>(PANEL_PADDING);
+    float innerWidth = bounds.width - static_cast<float>(PANEL_PADDING * 2);
+    float currentY = bounds.y + static_cast<float>(PANEL_PADDING);
+
+    DrawText("COLORS", static_cast<int>(startX), static_cast<int>(currentY), 12, THEME_TEXT_DIM);
+    currentY += 20.0f;
+
+    drawColorSwatchBox(Rectangle{ startX, currentY, 48.0f, 40.0f }, editor.getPrimaryColor(), "Primary");
+    drawColorSwatchBox(Rectangle{ startX + 60.0f, currentY, 48.0f, 40.0f }, editor.getSecondaryColor(), "Second");
+
+    Rectangle swapButton = { startX + 124.0f, currentY + 3.0f, innerWidth - 124.0f, static_cast<float>(BUTTON_HEIGHT) };
+    if (drawButton(swapButton, "Swap (X)", false) && canInteract && activeSlider == -1)
+    {
+        editor.swapColors();
+    }
+
+    currentY += 68.0f;
+    DrawText("PALETTE (L: Primary / R: Second)", static_cast<int>(startX), static_cast<int>(currentY), 12, THEME_TEXT_DIM);
+    currentY += 20.0f;
+
+    drawPaletteGrid(startX, currentY, innerWidth, editor, canInteract && activeSlider == -1);
+    float swatchSize = (innerWidth - 6.0f * static_cast<float>(PALETTE_COLUMNS - 1)) / static_cast<float>(PALETTE_COLUMNS);
+    currentY += (swatchSize + 6.0f) * 4.0f + 16.0f;
+
+    DrawText("PRIMARY RGBA", static_cast<int>(startX), static_cast<int>(currentY), 12, THEME_TEXT_DIM);
+    currentY += 22.0f;
+
+    Color edited = editor.getPrimaryColor();
+    drawChannelSlider(Rectangle{ startX, currentY, innerWidth, SLIDER_HEIGHT }, "R", edited.r, Color{ 210, 65, 65, 255 }, 0, activeSlider, canInteract);
+    currentY += SLIDER_HEIGHT + 6.0f;
+    drawChannelSlider(Rectangle{ startX, currentY, innerWidth, SLIDER_HEIGHT }, "G", edited.g, Color{ 70, 185, 95, 255 }, 1, activeSlider, canInteract);
+    currentY += SLIDER_HEIGHT + 6.0f;
+    drawChannelSlider(Rectangle{ startX, currentY, innerWidth, SLIDER_HEIGHT }, "B", edited.b, Color{ 75, 140, 230, 255 }, 2, activeSlider, canInteract);
+    currentY += SLIDER_HEIGHT + 6.0f;
+    drawChannelSlider(Rectangle{ startX, currentY, innerWidth, SLIDER_HEIGHT }, "A", edited.a, Color{ 195, 200, 215, 255 }, 3, activeSlider, canInteract);
+    editor.setPrimaryColor(edited);
 }

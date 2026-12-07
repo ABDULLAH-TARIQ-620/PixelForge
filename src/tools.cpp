@@ -65,3 +65,9 @@ void drawLine(Canvas& canvas, Point start, Point end, Color color, int brushSize
         }
     }
 }
+
+// Returns the color at the given pixel (or BLANK if outside the canvas).
+Color pickColor(const Canvas& canvas, Point pixel)
+{
+    return canvas.getPixel(pixel.x, pixel.y);
+}

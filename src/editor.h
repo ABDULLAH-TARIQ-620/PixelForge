@@ -10,7 +10,8 @@ using namespace std;
 enum class ToolType
 {
     Pencil,
-    Eraser
+    Eraser,
+    Eyedropper
 };
 
 const int ZOOM_LEVELS[] = { 1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 24, 32, 40, 48, 64 };
@@ -19,13 +20,13 @@ const int ZOOM_LEVEL_COUNT = 16;
 const int BRUSH_SIZES[] = { 1, 2, 4, 8 };
 const int BRUSH_SIZE_COUNT = 4;
 
-// Holds the canvas, active tool, brush size, and camera view (zoom and pan).
+// Holds the canvas, active tool, colors, brush size, and camera view.
 class Editor
 {
 public:
     Editor();
 
-    void beginStroke(Point pixel);
+    void beginStroke(Point pixel, bool useSecondary);
     void continueStroke(Point pixel);
     void endStroke();
     bool isDrawing() const;
@@ -41,21 +42,29 @@ public:
     int getBrushSize() const;
     void setBrushSize(int brushWidth);
     void changeBrushSize(int direction);
+    Color getPrimaryColor() const;
+    void setPrimaryColor(Color color);
+    Color getSecondaryColor() const;
+    void setSecondaryColor(Color color);
+    void swapColors();
     int getZoom() const;
     Vector2 getOrigin() const;
 
 private:
     Color activeStrokeColor() const;
+    void applyEyedropper(Point pixel);
 
     Canvas canvas;
     ToolType currentTool;
     int brushSizeIndex;
     Color primaryColor;
+    Color secondaryColor;
 
     int zoomIndex;
     int zoom;
     Vector2 canvasOrigin;
 
     bool isStrokeActive;
+    bool strokeUsesSecondary;
     Point previousPixel;
 };

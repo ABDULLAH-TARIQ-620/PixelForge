@@ -9,20 +9,23 @@ const int INITIAL_CANVAS_SIZE = 64;
 const int DEFAULT_ZOOM_INDEX = 6;
 const float FIT_PADDING = 36.0f;
 const Color DEFAULT_PRIMARY_COLOR = { 230, 65, 65, 255 };
+const Color DEFAULT_SECONDARY_COLOR = { 255, 255, 255, 255 };
 
-// Initializes a 64x64 canvas with the pencil tool and default zoom.
+// Initializes a 64x64 canvas with default tools, colors, and zoom.
 Editor::Editor()
     : canvas(INITIAL_CANVAS_SIZE, INITIAL_CANVAS_SIZE)
 {
     currentTool = ToolType::Pencil;
     brushSizeIndex = 0;
     primaryColor = DEFAULT_PRIMARY_COLOR;
+    secondaryColor = DEFAULT_SECONDARY_COLOR;
 
     zoomIndex = DEFAULT_ZOOM_INDEX;
     zoom = ZOOM_LEVELS[zoomIndex];
     canvasOrigin = { 0.0f, 0.0f };
 
     isStrokeActive = false;
+    strokeUsesSecondary = false;
     previousPixel = { 0, 0 };
 }
 
@@ -34,22 +37,61 @@ Color Editor::activeStrokeColor() const
         return BLANK;
     }
 
+    if (strokeUsesSecondary)
+    {
+        return secondaryColor;
+    }
+
     return primaryColor;
 }
 
-// Starts a mouse stroke at the given canvas pixel.
-void Editor::beginStroke(Point pixel)
+// Picks the color under pixel into primary or secondary color.
+void Editor::applyEyedropper(Point pixel)
 {
-    isStrokeActive = true;
-    drawPencil(canvas, pixel, activeStrokeColor(), getBrushSize());
-    previousPixel = pixel;
+    if (!canvas.isInside(pixel.x, pixel.y))
+    {
+        return;
+    }
+
+    Color sampled = pickColor(canvas, pixel);
+
+    if (strokeUsesSecondary)
+    {
+        secondaryColor = sampled;
+    }
+    else
+    {
+        primaryColor = sampled;
+    }
 }
 
-// Continues the active stroke by drawing a line from the previous pixel.
+// Starts a mouse stroke (or color pick) at the given canvas pixel.
+void Editor::beginStroke(Point pixel, bool useSecondary)
+{
+    isStrokeActive = true;
+    strokeUsesSecondary = useSecondary;
+    previousPixel = pixel;
+
+    if (currentTool == ToolType::Eyedropper)
+    {
+        applyEyedropper(pixel);
+        return;
+    }
+
+    drawPencil(canvas, pixel, activeStrokeColor(), getBrushSize());
+}
+
+// Continues the active stroke to the new pixel.
 void Editor::continueStroke(Point pixel)
 {
     if (!isStrokeActive)
     {
+        return;
+    }
+
+    if (currentTool == ToolType::Eyedropper)
+    {
+        applyEyedropper(pixel);
         return;
     }
 
@@ -187,6 +229,38 @@ void Editor::changeBrushSize(int direction)
     }
 
     brushSizeIndex = nextIndex;
+}
+
+// Returns the primary drawing color.
+Color Editor::getPrimaryColor() const
+{
+    return primaryColor;
+}
+
+// Sets the primary drawing color.
+void Editor::setPrimaryColor(Color color)
+{
+    primaryColor = color;
+}
+
+// Returns the secondary (right-click) drawing color.
+Color Editor::getSecondaryColor() const
+{
+    return secondaryColor;
+}
+
+// Sets the secondary (right-click) drawing color.
+void Editor::setSecondaryColor(Color color)
+{
+    secondaryColor = color;
+}
+
+// Swaps the primary and secondary colors.
+void Editor::swapColors()
+{
+    Color saved = primaryColor;
+    primaryColor = secondaryColor;
+    secondaryColor = saved;
 }
 
 // Returns how many screen pixels wide one canvas pixel currently is.

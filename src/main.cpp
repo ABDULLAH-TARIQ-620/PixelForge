@@ -19,49 +19,12 @@ Rectangle computeDrawingArea()
     return Rectangle{
         static_cast<float>(TOOLBAR_WIDTH),
         static_cast<float>(TOP_BAR_HEIGHT),
-        static_cast<float>(GetScreenWidth() - TOOLBAR_WIDTH),
+        static_cast<float>(GetScreenWidth() - TOOLBAR_WIDTH - COLOR_PANEL_WIDTH),
         static_cast<float>(GetScreenHeight() - TOP_BAR_HEIGHT)
     };
 }
 
-// Draws a checkerboard behind the canvas so transparent pixels are visible.
-void drawCheckerboard(int originX, int originY, int areaWidth, int areaHeight)
-{
-    int rows = (areaHeight + CHECKER_SIZE - 1) / CHECKER_SIZE;
-    int columns = (areaWidth + CHECKER_SIZE - 1) / CHECKER_SIZE;
-
-    for (int row = 0; row < rows; row++)
-    {
-        for (int col = 0; col < columns; col++)
-        {
-            int drawX = originX + col * CHECKER_SIZE;
-            int drawY = originY + row * CHECKER_SIZE;
-            int squareWidth = CHECKER_SIZE;
-            int squareHeight = CHECKER_SIZE;
-
-            if (drawX + squareWidth > originX + areaWidth)
-            {
-                squareWidth = (originX + areaWidth) - drawX;
-            }
-
-            if (drawY + squareHeight > originY + areaHeight)
-            {
-                squareHeight = (originY + areaHeight) - drawY;
-            }
-
-            Color squareColor = CHECKER_DARK;
-
-            if ((row + col) % 2 == 0)
-            {
-                squareColor = CHECKER_LIGHT;
-            }
-
-            DrawRectangle(drawX, drawY, squareWidth, squareHeight, squareColor);
-        }
-    }
-}
-
-// Processes keyboard shortcuts for tools, brush size, zoom, and fit.
+// Processes keyboard shortcuts for tools, colors, brush size, zoom, and fit.
 void handleShortcuts(Editor& editor, Rectangle drawingArea)
 {
     if (IsKeyPressed(KEY_P))
@@ -72,6 +35,16 @@ void handleShortcuts(Editor& editor, Rectangle drawingArea)
     if (IsKeyPressed(KEY_E))
     {
         editor.setTool(ToolType::Eraser);
+    }
+
+    if (IsKeyPressed(KEY_I))
+    {
+        editor.setTool(ToolType::Eyedropper);
+    }
+
+    if (IsKeyPressed(KEY_X))
+    {
+        editor.swapColors();
     }
 
     if (IsKeyPressed(KEY_LEFT_BRACKET))
@@ -136,8 +109,8 @@ void handleKeyboardPan(Editor& editor)
     }
 }
 
-// Handles mouse input for zooming, panning, and painting inside the drawing area.
-void handleCanvasInput(Editor& editor, Rectangle drawingArea)
+// Handles mouse input for zooming, panning, and painting inside drawingArea.
+void handleCanvasInput(Editor& editor, Rectangle drawingArea, int& activeMouseButton)
 {
     Vector2 mousePosition = GetMousePosition();
     bool isInDrawingArea = CheckCollisionPointRec(mousePosition, drawingArea);
@@ -167,15 +140,25 @@ void handleCanvasInput(Editor& editor, Rectangle drawingArea)
         }
     }
 
-    if (!isPanning && !IsKeyDown(KEY_SPACE) && IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && isInDrawingArea && isInsidePixel)
+    if (!editor.isDrawing() && !isPanning && !IsKeyDown(KEY_SPACE) && isInDrawingArea && isInsidePixel)
     {
-        editor.beginStroke(mousePixel);
+        if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
+        {
+            activeMouseButton = MOUSE_BUTTON_LEFT;
+            editor.beginStroke(mousePixel, false);
+        }
+        else if (IsMouseButtonPressed(MOUSE_BUTTON_RIGHT))
+        {
+            activeMouseButton = MOUSE_BUTTON_RIGHT;
+            editor.beginStroke(mousePixel, true);
+        }
     }
     else if (editor.isDrawing())
     {
-        if (!IsMouseButtonDown(MOUSE_BUTTON_LEFT))
+        if (!IsMouseButtonDown(activeMouseButton))
         {
             editor.endStroke();
+            activeMouseButton = -1;
         }
         else
         {
@@ -202,7 +185,7 @@ void drawCanvasArea(const Editor& editor, Texture2D canvasTexture, Rectangle dra
         static_cast<int>(drawingArea.height)
     );
 
-    drawCheckerboard(originX, originY, canvasScreenWidth, canvasScreenHeight);
+    drawCheckerboard(originX, originY, canvasScreenWidth, canvasScreenHeight, CHECKER_SIZE);
     DrawTextureEx(canvasTexture, origin, 0.0f, static_cast<float>(zoom), WHITE);
     DrawRectangleLines(originX - 1, originY - 1, canvasScreenWidth + 2, canvasScreenHeight + 2, CANVAS_BORDER);
 
@@ -228,6 +211,9 @@ int main()
     UnloadImage(blankImage);
     SetTextureFilter(canvasTexture, TEXTURE_FILTER_POINT);
 
+    int activeSlider = -1;
+    int activeMouseButton = -1;
+
     while (!WindowShouldClose())
     {
         drawingArea = computeDrawingArea();
@@ -237,13 +223,16 @@ int main()
             editor.fitToArea(drawingArea);
         }
 
-        if (!editor.isDrawing())
+        if (!editor.isDrawing() && activeSlider == -1)
         {
             handleShortcuts(editor, drawingArea);
             handleKeyboardPan(editor);
+            handleCanvasInput(editor, drawingArea, activeMouseButton);
         }
-
-        handleCanvasInput(editor, drawingArea);
+        else if (editor.isDrawing())
+        {
+            handleCanvasInput(editor, drawingArea, activeMouseButton);
+        }
 
         UpdateTexture(canvasTexture, editor.getVisibleCanvas().getPixels().data());
 
@@ -254,12 +243,21 @@ int main()
             static_cast<float>(TOOLBAR_WIDTH),
             static_cast<float>(GetScreenHeight() - TOP_BAR_HEIGHT)
         };
+        Rectangle colorPanel = {
+            static_cast<float>(GetScreenWidth() - COLOR_PANEL_WIDTH),
+            static_cast<float>(TOP_BAR_HEIGHT),
+            static_cast<float>(COLOR_PANEL_WIDTH),
+            static_cast<float>(GetScreenHeight() - TOP_BAR_HEIGHT)
+        };
+
+        bool canClickPanels = !editor.isDrawing() && activeSlider == -1;
 
         BeginDrawing();
         ClearBackground(THEME_BG);
         drawCanvasArea(editor, canvasTexture, drawingArea);
-        drawToolbar(toolbar, editor);
-        drawTopBar(topBar, editor, drawingArea);
+        drawToolbar(toolbar, editor, canClickPanels);
+        drawColorPanel(colorPanel, editor, activeSlider, !editor.isDrawing());
+        drawTopBar(topBar, editor, drawingArea, canClickPanels);
         EndDrawing();
     }
 

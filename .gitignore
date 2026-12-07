@@ -3,3 +3,7 @@ dist/
 saves/
 exports/
 *.exe
+context.md
+instructions.md
+progress.md
+.gitignore
