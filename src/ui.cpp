@@ -87,6 +87,25 @@ void drawTopBar(Rectangle bounds, Editor& editor, Rectangle drawingArea, bool ca
     DrawText("PixelForge", PANEL_PADDING + 4, titleY, TITLE_FONT_SIZE, THEME_TEXT);
 
     float buttonY = (bounds.height - static_cast<float>(BUTTON_HEIGHT)) / 2.0f;
+    Rectangle undoButton = { 142.0f, buttonY, 64.0f, static_cast<float>(BUTTON_HEIGHT) };
+    Rectangle redoButton = { 212.0f, buttonY, 64.0f, static_cast<float>(BUTTON_HEIGHT) };
+    Rectangle clearButton = { 282.0f, buttonY, 64.0f, static_cast<float>(BUTTON_HEIGHT) };
+
+    if (drawButton(undoButton, "Undo", false) && canClick && editor.canUndo())
+    {
+        editor.undo();
+    }
+
+    if (drawButton(redoButton, "Redo", false) && canClick && editor.canRedo())
+    {
+        editor.redo();
+    }
+
+    if (drawButton(clearButton, "Clear", false) && canClick)
+    {
+        editor.clearCanvas();
+    }
+
     Rectangle fitButton = { bounds.width - 74.0f, buttonY, 64.0f, static_cast<float>(BUTTON_HEIGHT) };
     Rectangle zoomInButton = { fitButton.x - 48.0f, buttonY, 40.0f, static_cast<float>(BUTTON_HEIGHT) };
     Rectangle zoomOutButton = { zoomInButton.x - 48.0f, buttonY, 40.0f, static_cast<float>(BUTTON_HEIGHT) };

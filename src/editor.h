@@ -3,6 +3,7 @@
 #include <raylib.h>
 
 #include "canvas.h"
+#include "history.h"
 
 using namespace std;
 
@@ -36,6 +37,14 @@ public:
     void cancelShape();
     bool isDrawing() const;
 
+    void clearCanvas();
+    void undo();
+    void redo();
+    bool canUndo() const;
+    bool canRedo() const;
+    bool hasUnsaved() const;
+    void setUnsaved(bool unsaved);
+
     bool screenToCanvas(Vector2 screenPosition, Point& pixel) const;
     void zoomAt(Vector2 screenPosition, int direction);
     void pan(Vector2 movement);
@@ -66,9 +75,11 @@ private:
 
     Canvas canvas;
     Canvas previewCanvas;
+    History history;
     ToolType currentTool;
     int brushSizeIndex;
     bool isFilledShapes;
+    bool hasUnsavedChanges;
     Color primaryColor;
     Color secondaryColor;
 

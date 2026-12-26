@@ -19,6 +19,7 @@ Editor::Editor()
     currentTool = ToolType::Pencil;
     brushSizeIndex = 0;
     isFilledShapes = false;
+    hasUnsavedChanges = false;
     primaryColor = DEFAULT_PRIMARY_COLOR;
     secondaryColor = DEFAULT_SECONDARY_COLOR;
 
@@ -112,7 +113,12 @@ void Editor::beginStroke(Point pixel, bool useSecondary)
 
     if (currentTool == ToolType::Fill)
     {
+        history.beginAction(canvas);
         floodFill(canvas, pixel, activeStrokeColor());
+        if (history.endAction(canvas))
+        {
+            hasUnsavedChanges = true;
+        }
         return;
     }
 
@@ -125,6 +131,7 @@ void Editor::beginStroke(Point pixel, bool useSecondary)
         return;
     }
 
+    history.beginAction(canvas);
     drawPencil(canvas, pixel, activeStrokeColor(), getBrushSize());
 }
 
@@ -161,10 +168,33 @@ void Editor::continueStroke(Point pixel)
 // Ends the current stroke and commits any active shape preview to canvas.
 void Editor::endStroke()
 {
+    if (!isStrokeActive)
+    {
+        return;
+    }
+
+    if (currentTool == ToolType::Eyedropper || currentTool == ToolType::Fill)
+    {
+        isStrokeActive = false;
+        return;
+    }
+
     if (isShapePreviewActive)
     {
+        history.beginAction(canvas);
         canvas.setPixels(previewCanvas.getPixels());
         isShapePreviewActive = false;
+        if (history.endAction(canvas))
+        {
+            hasUnsavedChanges = true;
+        }
+        isStrokeActive = false;
+        return;
+    }
+
+    if (history.endAction(canvas))
+    {
+        hasUnsavedChanges = true;
     }
 
     isStrokeActive = false;
@@ -178,6 +208,67 @@ void Editor::cancelShape()
         isShapePreviewActive = false;
         isStrokeActive = false;
     }
+}
+
+// Clears the entire canvas to BLANK and records an undo step.
+void Editor::clearCanvas()
+{
+    history.beginAction(canvas);
+
+    for (int y = 0; y < canvas.getHeight(); y++)
+    {
+        for (int x = 0; x < canvas.getWidth(); x++)
+        {
+            canvas.setPixel(x, y, BLANK);
+        }
+    }
+
+    if (history.endAction(canvas))
+    {
+        hasUnsavedChanges = true;
+    }
+}
+
+// Undoes the last canvas change.
+void Editor::undo()
+{
+    if (history.undo(canvas))
+    {
+        hasUnsavedChanges = true;
+    }
+}
+
+// Redoes the last undone canvas change.
+void Editor::redo()
+{
+    if (history.redo(canvas))
+    {
+        hasUnsavedChanges = true;
+    }
+}
+
+// Returns true when an undo step is available.
+bool Editor::canUndo() const
+{
+    return history.canUndo();
+}
+
+// Returns true when a redo step is available.
+bool Editor::canRedo() const
+{
+    return history.canRedo();
+}
+
+// Returns true when the drawing has unsaved modifications.
+bool Editor::hasUnsaved() const
+{
+    return hasUnsavedChanges;
+}
+
+// Updates the unsaved modifications flag.
+void Editor::setUnsaved(bool unsaved)
+{
+    hasUnsavedChanges = unsaved;
 }
 
 // Returns true while the user is actively dragging a stroke or shape.

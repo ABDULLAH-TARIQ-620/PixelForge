@@ -27,6 +27,23 @@ Rectangle computeDrawingArea()
 // Processes keyboard shortcuts for tools, colors, brush size, zoom, and fit.
 void handleShortcuts(Editor& editor, Rectangle drawingArea)
 {
+    bool isCtrlDown = IsKeyDown(KEY_LEFT_CONTROL) || IsKeyDown(KEY_RIGHT_CONTROL);
+
+    if (isCtrlDown)
+    {
+        if (IsKeyPressed(KEY_Z))
+        {
+            editor.undo();
+        }
+
+        if (IsKeyPressed(KEY_Y))
+        {
+            editor.redo();
+        }
+
+        return;
+    }
+
     if (IsKeyPressed(KEY_P) || IsKeyPressed(KEY_B))
     {
         editor.setTool(ToolType::Pencil);

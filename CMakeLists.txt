@@ -10,6 +10,7 @@ add_executable(PixelForge
     src/main.cpp
     src/canvas.cpp
     src/tools.cpp
+    src/history.cpp
     src/editor.cpp
     src/ui.cpp
 )
