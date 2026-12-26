@@ -10,6 +10,7 @@ using namespace std;
 const int MAX_NAME_LENGTH = 30;
 const int OPEN_ROW_HEIGHT = 32;
 const int OPEN_VISIBLE_ROWS = 7;
+const int CANVAS_SIZES[4] = { 16, 32, 64, 128 };
 
 // Returns true for allowed filename characters: letters, digits, '-', '_'.
 static bool isAllowedNameChar(int codepoint)
@@ -33,6 +34,7 @@ Dialogs::Dialogs()
 {
     mode = DialogMode::None;
     pendingOverwriteMode = DialogMode::None;
+    pendingAction = PendingAction::None;
     scrollOffset = 0;
 }
 
@@ -47,7 +49,60 @@ void Dialogs::close()
 {
     mode = DialogMode::None;
     pendingOverwriteMode = DialogMode::None;
+    pendingAction = PendingAction::None;
     inlineError.clear();
+}
+
+// Starts the target action, or asks first if there are unsaved changes.
+void Dialogs::requestAction(PendingAction action, const Editor& editor, Toast& toast)
+{
+    pendingAction = action;
+    if (editor.hasUnsaved())
+    {
+        mode = DialogMode::ConfirmDiscard;
+        inlineError.clear();
+        return;
+    }
+
+    bool unusedQuit = false;
+    runPendingAction(editor, toast, unusedQuit);
+}
+
+// Executes New, Open, or Quit once unsaved changes are handled.
+void Dialogs::runPendingAction(const Editor& editor, Toast& toast, bool& wantsToQuit)
+{
+    PendingAction action = pendingAction;
+    pendingAction = PendingAction::None;
+
+    if (action == PendingAction::NewCanvas)
+    {
+        mode = DialogMode::NewCanvasSize;
+        inlineError.clear();
+        return;
+    }
+
+    if (action == PendingAction::QuitApp)
+    {
+        wantsToQuit = true;
+        close();
+        return;
+    }
+
+    if (action == PendingAction::OpenProject)
+    {
+        string errorMessage;
+        fileNames = listSavedProjects(errorMessage);
+        if (!errorMessage.empty())
+        {
+            showToast(toast, errorMessage, true);
+            close();
+            return;
+        }
+        (void)editor;
+        mode = DialogMode::OpenList;
+        scrollOffset = 0;
+        inlineError.clear();
+    }
 }
 
 // Opens the Save Project name dialog.
@@ -63,23 +118,6 @@ void Dialogs::openExportDialog(const string& suggestedName)
 {
     mode = DialogMode::ExportName;
     nameInput = suggestedName;
-    inlineError.clear();
-}
-
-// Opens the saved-projects list dialog.
-void Dialogs::openLoadDialog(const Editor& editor, Toast& toast)
-{
-    string errorMessage;
-    fileNames = listSavedProjects(errorMessage);
-    if (!errorMessage.empty())
-    {
-        showToast(toast, errorMessage, true);
-        return;
-    }
-
-    (void)editor;
-    mode = DialogMode::OpenList;
-    scrollOffset = 0;
     inlineError.clear();
 }
 
@@ -107,7 +145,7 @@ void Dialogs::handleTextInput()
 // Draws a dark semi-transparent overlay behind the dialog box.
 void Dialogs::drawBackdrop() const
 {
-    DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), Color{ 10, 10, 14, 170 });
+    DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), Color{ 10, 10, 14, 175 });
 }
 
 // Attempts to save or export, asking first if overwriting a different file.
@@ -133,13 +171,12 @@ void Dialogs::commitSaveOrExport(Editor& editor, Toast& toast, bool checkOverwri
         if (editor.saveProject(nameInput, errorMessage))
         {
             showToast(toast, "Saved " + nameInput + ".pxf", false);
-            close();
         }
         else
         {
             showToast(toast, errorMessage, true);
-            close();
         }
+        close();
         return;
     }
 
@@ -169,7 +206,7 @@ void Dialogs::drawNameDialog(Editor& editor, Toast& toast)
     handleTextInput();
 
     float boxWidth = 420.0f;
-    float boxHeight = 188.0f;
+    float boxHeight = 192.0f;
     Rectangle box = {
         (static_cast<float>(GetScreenWidth()) - boxWidth) / 2.0f,
         (static_cast<float>(GetScreenHeight()) - boxHeight) / 2.0f,
@@ -177,8 +214,8 @@ void Dialogs::drawNameDialog(Editor& editor, Toast& toast)
         boxHeight
     };
 
-    DrawRectangleRec(box, THEME_PANEL);
-    DrawRectangleLinesEx(box, 2.0f, THEME_PANEL_BORDER);
+    DrawRectangleRounded(box, 0.06f, 8, THEME_PANEL);
+    DrawRectangleRoundedLinesEx(box, 0.06f, 8, 2.0f, THEME_PANEL_BORDER);
 
     const char* title = "Save Project (.pxf)";
     const char* actionLabel = "Save";
@@ -192,8 +229,8 @@ void Dialogs::drawNameDialog(Editor& editor, Toast& toast)
     DrawText("Name (letters, digits, - or _):", static_cast<int>(box.x + 18.0f), static_cast<int>(box.y + 46.0f), 14, THEME_TEXT_DIM);
 
     Rectangle inputRect = { box.x + 18.0f, box.y + 70.0f, boxWidth - 36.0f, 34.0f };
-    DrawRectangleRec(inputRect, THEME_BG);
-    DrawRectangleLinesEx(inputRect, 1.0f, THEME_ACCENT);
+    DrawRectangleRounded(inputRect, 0.14f, 6, THEME_BG);
+    DrawRectangleRoundedLinesEx(inputRect, 0.14f, 6, 1.5f, THEME_ACCENT);
 
     string shown = nameInput + "_";
     DrawText(shown.c_str(), static_cast<int>(inputRect.x + 10.0f), static_cast<int>(inputRect.y + 9.0f), 16, THEME_TEXT);
@@ -218,7 +255,7 @@ void Dialogs::drawNameDialog(Editor& editor, Toast& toast)
 }
 
 // Draws the scrollable list of saved .pxf files.
-void Dialogs::drawOpenDialog(Editor& editor, Toast& toast)
+void Dialogs::drawOpenDialog(Editor& editor, Toast& toast, bool& needsViewFit)
 {
     float boxWidth = 420.0f;
     float boxHeight = 326.0f;
@@ -229,8 +266,8 @@ void Dialogs::drawOpenDialog(Editor& editor, Toast& toast)
         boxHeight
     };
 
-    DrawRectangleRec(box, THEME_PANEL);
-    DrawRectangleLinesEx(box, 2.0f, THEME_PANEL_BORDER);
+    DrawRectangleRounded(box, 0.04f, 8, THEME_PANEL);
+    DrawRectangleRoundedLinesEx(box, 0.04f, 8, 2.0f, THEME_PANEL_BORDER);
     DrawText("Open Project (saves/)", static_cast<int>(box.x + 18.0f), static_cast<int>(box.y + 16.0f), 18, THEME_TEXT);
 
     int maxScroll = static_cast<int>(fileNames.size()) - OPEN_VISIBLE_ROWS;
@@ -269,6 +306,7 @@ void Dialogs::drawOpenDialog(Editor& editor, Toast& toast)
             string errorMessage;
             if (editor.openProject(fileNames[fileIndex], errorMessage))
             {
+                needsViewFit = true;
                 showToast(toast, "Opened " + fileNames[fileIndex], false);
             }
             else
@@ -287,6 +325,52 @@ void Dialogs::drawOpenDialog(Editor& editor, Toast& toast)
     }
 }
 
+// Draws the New Canvas size picker (16, 32, 64, 128).
+void Dialogs::drawNewCanvasDialog(Editor& editor, Toast& toast, bool& needsViewFit)
+{
+    float boxWidth = 380.0f;
+    float boxHeight = 200.0f;
+    Rectangle box = {
+        (static_cast<float>(GetScreenWidth()) - boxWidth) / 2.0f,
+        (static_cast<float>(GetScreenHeight()) - boxHeight) / 2.0f,
+        boxWidth,
+        boxHeight
+    };
+
+    DrawRectangleRounded(box, 0.06f, 8, THEME_PANEL);
+    DrawRectangleRoundedLinesEx(box, 0.06f, 8, 2.0f, THEME_PANEL_BORDER);
+    DrawText("New Canvas Size", static_cast<int>(box.x + 18.0f), static_cast<int>(box.y + 18.0f), 18, THEME_TEXT);
+    DrawText("Choose a sprite grid size:", static_cast<int>(box.x + 18.0f), static_cast<int>(box.y + 48.0f), 14, THEME_TEXT_DIM);
+
+    float buttonWidth = (boxWidth - 36.0f - 24.0f) / 4.0f;
+    for (int i = 0; i < 4; i++)
+    {
+        int gridSize = CANVAS_SIZES[i];
+        Rectangle sizeButton = {
+            box.x + 18.0f + static_cast<float>(i) * (buttonWidth + 8.0f),
+            box.y + 84.0f,
+            buttonWidth,
+            40.0f
+        };
+
+        bool isCurrent = (editor.getVisibleCanvas().getWidth() == gridSize);
+        if (drawButton(sizeButton, TextFormat("%dx%d", gridSize, gridSize), isCurrent))
+        {
+            editor.newCanvas(gridSize);
+            needsViewFit = true;
+            showToast(toast, TextFormat("Created %dx%d canvas", gridSize, gridSize), false);
+            close();
+            return;
+        }
+    }
+
+    Rectangle cancelButton = { box.x + boxWidth - 102.0f, box.y + boxHeight - 46.0f, 84.0f, 32.0f };
+    if (drawButton(cancelButton, "Cancel", false))
+    {
+        close();
+    }
+}
+
 // Draws the overwrite confirmation prompt.
 void Dialogs::drawOverwriteDialog(Editor& editor, Toast& toast)
 {
@@ -299,8 +383,8 @@ void Dialogs::drawOverwriteDialog(Editor& editor, Toast& toast)
         boxHeight
     };
 
-    DrawRectangleRec(box, THEME_PANEL);
-    DrawRectangleLinesEx(box, 2.0f, THEME_PANEL_BORDER);
+    DrawRectangleRounded(box, 0.06f, 8, THEME_PANEL);
+    DrawRectangleRoundedLinesEx(box, 0.06f, 8, 2.0f, THEME_PANEL_BORDER);
     DrawText("Replace existing file?", static_cast<int>(box.x + 18.0f), static_cast<int>(box.y + 18.0f), 18, THEME_TEXT);
     DrawText(TextFormat("'%s' already exists.", nameInput.c_str()), static_cast<int>(box.x + 18.0f), static_cast<int>(box.y + 52.0f), 15, THEME_TEXT_DIM);
 
@@ -318,8 +402,40 @@ void Dialogs::drawOverwriteDialog(Editor& editor, Toast& toast)
     }
 }
 
+// Draws the "Discard unsaved changes?" safety confirmation popup.
+void Dialogs::drawDiscardDialog(const Editor& editor, Toast& toast, bool& wantsToQuit)
+{
+    float boxWidth = 390.0f;
+    float boxHeight = 154.0f;
+    Rectangle box = {
+        (static_cast<float>(GetScreenWidth()) - boxWidth) / 2.0f,
+        (static_cast<float>(GetScreenHeight()) - boxHeight) / 2.0f,
+        boxWidth,
+        boxHeight
+    };
+
+    DrawRectangleRounded(box, 0.06f, 8, THEME_PANEL);
+    DrawRectangleRoundedLinesEx(box, 0.06f, 8, 2.0f, Color{ 230, 145, 70, 255 });
+    DrawText("Discard unsaved changes?", static_cast<int>(box.x + 18.0f), static_cast<int>(box.y + 18.0f), 18, THEME_TEXT);
+    DrawText("Your recent drawing edits are not saved yet.", static_cast<int>(box.x + 18.0f), static_cast<int>(box.y + 52.0f), 14, THEME_TEXT_DIM);
+
+    Rectangle discardButton = { box.x + boxWidth - 196.0f, box.y + boxHeight - 46.0f, 84.0f, 32.0f };
+    Rectangle cancelButton = { box.x + boxWidth - 102.0f, box.y + boxHeight - 46.0f, 84.0f, 32.0f };
+
+    if (drawButton(discardButton, "Discard", true) || IsKeyPressed(KEY_ENTER))
+    {
+        runPendingAction(editor, toast, wantsToQuit);
+        return;
+    }
+
+    if (drawButton(cancelButton, "Cancel", false))
+    {
+        close();
+    }
+}
+
 // Draws the active modal dialog and processes Esc/Enter/clicks.
-void Dialogs::updateAndDraw(Editor& editor, Toast& toast)
+void Dialogs::updateAndDraw(Editor& editor, Toast& toast, bool& wantsToQuit, bool& needsViewFit)
 {
     if (!isOpen())
     {
@@ -340,10 +456,18 @@ void Dialogs::updateAndDraw(Editor& editor, Toast& toast)
     }
     else if (mode == DialogMode::OpenList)
     {
-        drawOpenDialog(editor, toast);
+        drawOpenDialog(editor, toast, needsViewFit);
+    }
+    else if (mode == DialogMode::NewCanvasSize)
+    {
+        drawNewCanvasDialog(editor, toast, needsViewFit);
     }
     else if (mode == DialogMode::ConfirmOverwrite)
     {
         drawOverwriteDialog(editor, toast);
+    }
+    else if (mode == DialogMode::ConfirmDiscard)
+    {
+        drawDiscardDialog(editor, toast, wantsToQuit);
     }
 }

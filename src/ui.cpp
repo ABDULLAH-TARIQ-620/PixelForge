@@ -47,16 +47,28 @@ void drawCheckerboard(int originX, int originY, int areaWidth, int areaHeight, i
     }
 }
 
-// Draws one button and returns true on the frame the user clicks it.
+// Draws one button with rounded corners and returns true on click.
 bool drawButton(Rectangle bounds, const char* label, bool isSelected)
 {
+    return drawActionButton(bounds, label, isSelected, true);
+}
+
+// Draws one button that can appear dimmed when disabled.
+bool drawActionButton(Rectangle bounds, const char* label, bool isSelected, bool isEnabled)
+{
     Vector2 mousePosition = GetMousePosition();
-    bool isHovered = CheckCollisionPointRec(mousePosition, bounds);
+    bool isHovered = isEnabled && CheckCollisionPointRec(mousePosition, bounds);
 
     Color backgroundColor = THEME_BUTTON;
     Color borderColor = THEME_PANEL_BORDER;
+    Color textColor = THEME_TEXT;
 
-    if (isSelected)
+    if (!isEnabled)
+    {
+        backgroundColor = THEME_PANEL;
+        textColor = THEME_TEXT_DIM;
+    }
+    else if (isSelected)
     {
         backgroundColor = THEME_BUTTON_ACTIVE;
         borderColor = THEME_ACCENT;
@@ -66,13 +78,13 @@ bool drawButton(Rectangle bounds, const char* label, bool isSelected)
         backgroundColor = THEME_BUTTON_HOVER;
     }
 
-    DrawRectangleRec(bounds, backgroundColor);
-    DrawRectangleLinesEx(bounds, 1.0f, borderColor);
+    DrawRectangleRounded(bounds, 0.22f, 6, backgroundColor);
+    DrawRectangleRoundedLinesEx(bounds, 0.22f, 6, 1.0f, borderColor);
 
     int textWidth = MeasureText(label, UI_FONT_SIZE);
     int textX = static_cast<int>(bounds.x + (bounds.width - static_cast<float>(textWidth)) / 2.0f);
     int textY = static_cast<int>(bounds.y + (bounds.height - static_cast<float>(UI_FONT_SIZE)) / 2.0f);
-    DrawText(label, textX, textY, UI_FONT_SIZE, THEME_TEXT);
+    DrawText(label, textX, textY, UI_FONT_SIZE, textColor);
 
     return isHovered && IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
 }
@@ -89,13 +101,21 @@ TopBarAction drawTopBar(Rectangle bounds, Editor& editor, Rectangle drawingArea,
     DrawText("PixelForge", PANEL_PADDING + 4, titleY, TITLE_FONT_SIZE, THEME_TEXT);
 
     float buttonY = (bounds.height - static_cast<float>(BUTTON_HEIGHT)) / 2.0f;
-    Rectangle openButton = { 130.0f, buttonY, 58.0f, static_cast<float>(BUTTON_HEIGHT) };
-    Rectangle saveButton = { 194.0f, buttonY, 58.0f, static_cast<float>(BUTTON_HEIGHT) };
-    Rectangle exportButton = { 258.0f, buttonY, 64.0f, static_cast<float>(BUTTON_HEIGHT) };
+    Rectangle newButton = { 130.0f, buttonY, 50.0f, static_cast<float>(BUTTON_HEIGHT) };
+    Rectangle openButton = { 186.0f, buttonY, 54.0f, static_cast<float>(BUTTON_HEIGHT) };
+    Rectangle saveButton = { 246.0f, buttonY, 52.0f, static_cast<float>(BUTTON_HEIGHT) };
+    Rectangle exportButton = { 304.0f, buttonY, 62.0f, static_cast<float>(BUTTON_HEIGHT) };
 
-    Rectangle undoButton = { 338.0f, buttonY, 54.0f, static_cast<float>(BUTTON_HEIGHT) };
-    Rectangle redoButton = { 398.0f, buttonY, 54.0f, static_cast<float>(BUTTON_HEIGHT) };
-    Rectangle clearButton = { 458.0f, buttonY, 56.0f, static_cast<float>(BUTTON_HEIGHT) };
+    DrawRectangle(374, static_cast<int>(buttonY), 1, BUTTON_HEIGHT, THEME_PANEL_BORDER);
+
+    Rectangle undoButton = { 384.0f, buttonY, 52.0f, static_cast<float>(BUTTON_HEIGHT) };
+    Rectangle redoButton = { 442.0f, buttonY, 52.0f, static_cast<float>(BUTTON_HEIGHT) };
+    Rectangle clearButton = { 500.0f, buttonY, 54.0f, static_cast<float>(BUTTON_HEIGHT) };
+
+    if (drawButton(newButton, "New", false) && canClick)
+    {
+        action = TopBarAction::New;
+    }
 
     if (drawButton(openButton, "Open", false) && canClick)
     {
@@ -112,12 +132,12 @@ TopBarAction drawTopBar(Rectangle bounds, Editor& editor, Rectangle drawingArea,
         action = TopBarAction::Export;
     }
 
-    if (drawButton(undoButton, "Undo", false) && canClick && editor.canUndo())
+    if (drawActionButton(undoButton, "Undo", false, editor.canUndo()) && canClick && editor.canUndo())
     {
         editor.undo();
     }
 
-    if (drawButton(redoButton, "Redo", false) && canClick && editor.canRedo())
+    if (drawActionButton(redoButton, "Redo", false, editor.canRedo()) && canClick && editor.canRedo())
     {
         editor.redo();
     }
@@ -304,10 +324,14 @@ static void drawChannelSlider(Rectangle bounds, const char* label, unsigned char
         }
     }
 
-    DrawRectangleRec(track, THEME_BUTTON);
+    DrawRectangleRounded(track, 0.5f, 6, THEME_BUTTON);
     float filledWidth = (static_cast<float>(value) / 255.0f) * track.width;
-    DrawRectangleRec(Rectangle{ track.x, track.y, filledWidth, track.height }, fillColor);
-    DrawRectangleLinesEx(track, 1.0f, THEME_PANEL_BORDER);
+    if (filledWidth > 0.0f)
+    {
+        DrawRectangleRounded(Rectangle{ track.x, track.y, filledWidth, track.height }, 0.5f, 6, fillColor);
+    }
+    DrawRectangleRoundedLinesEx(track, 0.5f, 6, 1.0f, THEME_PANEL_BORDER);
+    DrawCircle(static_cast<int>(track.x + filledWidth), static_cast<int>(track.y + track.height / 2.0f), 7.0f, THEME_TEXT);
 
     DrawText(TextFormat("%d", value), static_cast<int>(track.x + track.width + 8.0f), static_cast<int>(bounds.y + 4.0f), UI_FONT_SIZE, THEME_TEXT);
 }

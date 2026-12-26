@@ -76,13 +76,17 @@ void handleShortcuts(Editor& editor, Dialogs& dialogs, Toast& toast, Rectangle d
         {
             editor.redo();
         }
+        else if (IsKeyPressed(KEY_N))
+        {
+            dialogs.requestAction(PendingAction::NewCanvas, editor, toast);
+        }
         else if (IsKeyPressed(KEY_S))
         {
             triggerSave(editor, dialogs, toast, isShiftDown);
         }
         else if (IsKeyPressed(KEY_O))
         {
-            dialogs.openLoadDialog(editor, toast);
+            dialogs.requestAction(PendingAction::OpenProject, editor, toast);
         }
         else if (IsKeyPressed(KEY_E))
         {
@@ -316,14 +320,29 @@ int main()
 
     int activeSlider = -1;
     int activeMouseButton = -1;
+    bool wantsToQuit = false;
+    bool wasCloseDown = false;
+    bool needsViewFit = false;
 
-    while (!WindowShouldClose())
+    while (!wantsToQuit)
     {
+        bool closeDown = WindowShouldClose();
+        if (closeDown && !wasCloseDown)
+        {
+            dialogs.requestAction(PendingAction::QuitApp, editor, toast);
+            if (!editor.hasUnsaved() && !dialogs.isOpen())
+            {
+                wantsToQuit = true;
+            }
+        }
+        wasCloseDown = closeDown;
+
         drawingArea = computeDrawingArea();
 
-        if (IsWindowResized())
+        if (IsWindowResized() || needsViewFit)
         {
             editor.fitToArea(drawingArea);
+            needsViewFit = false;
         }
 
         if (!dialogs.isOpen())
@@ -375,9 +394,13 @@ int main()
         drawColorPanel(colorPanel, editor, activeSlider, !dialogs.isOpen() && !editor.isDrawing());
         TopBarAction topAction = drawTopBar(topBar, editor, drawingArea, canClickPanels);
 
-        if (topAction == TopBarAction::Open)
+        if (topAction == TopBarAction::New)
         {
-            dialogs.openLoadDialog(editor, toast);
+            dialogs.requestAction(PendingAction::NewCanvas, editor, toast);
+        }
+        else if (topAction == TopBarAction::Open)
+        {
+            dialogs.requestAction(PendingAction::OpenProject, editor, toast);
         }
         else if (topAction == TopBarAction::Save)
         {
@@ -388,7 +411,7 @@ int main()
             dialogs.openExportDialog(editor.getProjectName());
         }
 
-        dialogs.updateAndDraw(editor, toast);
+        dialogs.updateAndDraw(editor, toast, wantsToQuit, needsViewFit);
         drawToast(toast);
         EndDrawing();
     }

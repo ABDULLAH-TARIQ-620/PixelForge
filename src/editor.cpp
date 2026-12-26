@@ -35,6 +35,25 @@ Editor::Editor()
     shapeStart = { 0, 0 };
 }
 
+// Replaces the current drawing with a blank square canvas of canvasWidth.
+void Editor::newCanvas(int canvasWidth)
+{
+    if (canvasWidth != 16 && canvasWidth != 32 && canvasWidth != 64 && canvasWidth != 128)
+    {
+        canvasWidth = INITIAL_CANVAS_SIZE;
+    }
+
+    Canvas fresh(canvasWidth, canvasWidth);
+    canvas = fresh;
+    previewCanvas = fresh;
+    history.reset();
+    hasUnsavedChanges = false;
+    isStrokeActive = false;
+    isShapePreviewActive = false;
+    currentProjectName.clear();
+    currentProjectPath.clear();
+}
+
 // Returns true when the active tool drags a shape with live preview.
 bool Editor::isShapeTool() const
 {

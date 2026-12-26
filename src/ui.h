@@ -11,6 +11,7 @@ using namespace std;
 enum class TopBarAction
 {
     None,
+    New,
     Open,
     Save,
     Export
@@ -21,6 +22,9 @@ void drawCheckerboard(int originX, int originY, int areaWidth, int areaHeight, i
 
 // Draws one button and returns true on the frame the user clicks it.
 bool drawButton(Rectangle bounds, const char* label, bool isSelected);
+
+// Draws one button that can appear dimmed when disabled.
+bool drawActionButton(Rectangle bounds, const char* label, bool isSelected, bool isEnabled);
 
 // Draws the top bar with file, history, and view zoom controls.
 TopBarAction drawTopBar(Rectangle bounds, Editor& editor, Rectangle drawingArea, bool canClick);

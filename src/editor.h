@@ -32,6 +32,7 @@ class Editor
 public:
     Editor();
 
+    void newCanvas(int canvasWidth);
     void beginStroke(Point pixel, bool useSecondary);
     void continueStroke(Point pixel);
     void endStroke();
