@@ -67,6 +67,9 @@ public:
     bool getFilledShapes() const;
     void setFilledShapes(bool filled);
     void toggleFilledShapes();
+    bool getGridVisible() const;
+    void setGridVisible(bool visible);
+    void toggleGrid();
     Color getPrimaryColor() const;
     void setPrimaryColor(Color color);
     Color getSecondaryColor() const;
@@ -87,6 +90,7 @@ private:
     ToolType currentTool;
     int brushSizeIndex;
     bool isFilledShapes;
+    bool isGridVisible;
     bool hasUnsavedChanges;
     Color primaryColor;
     Color secondaryColor;

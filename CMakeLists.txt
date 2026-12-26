@@ -8,6 +8,7 @@ find_package(raylib CONFIG REQUIRED)
 
 add_executable(PixelForge
     src/main.cpp
+    src/app.cpp
     src/canvas.cpp
     src/tools.cpp
     src/history.cpp

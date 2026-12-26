@@ -32,8 +32,11 @@ TopBarAction drawTopBar(Rectangle bounds, Editor& editor, Rectangle drawingArea,
 // Draws the left toolbar with tool buttons, brush sizes, and shape fill toggle.
 void drawToolbar(Rectangle bounds, Editor& editor, bool canClick);
 
-// Draws the right color panel with swatches, palette, and RGBA sliders.
+// Draws the right color panel with swatches, palette, RGBA sliders, and grid toggle.
 void drawColorPanel(Rectangle bounds, Editor& editor, int& activeSlider, bool canInteract);
+
+// Draws the bottom status bar showing cursor coordinates, size, zoom, tool, and save state.
+void drawStatusBar(Rectangle bounds, const Editor& editor, Point hoveredPixel, bool hasHoveredPixel);
 
 // Draws the fading toast banner near the bottom of the window.
 void drawToast(Toast& toast);
