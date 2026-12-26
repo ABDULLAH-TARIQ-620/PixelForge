@@ -150,12 +150,40 @@ void drawToolbar(Rectangle bounds, Editor& editor, bool canClick)
     }
     currentY += static_cast<float>(BUTTON_HEIGHT + BUTTON_GAP);
 
+    Rectangle lineButton = { static_cast<float>(PANEL_PADDING), currentY, buttonWidth, static_cast<float>(BUTTON_HEIGHT) };
+    if (drawButton(lineButton, "Line", editor.getTool() == ToolType::Line) && canClick)
+    {
+        editor.setTool(ToolType::Line);
+    }
+    currentY += static_cast<float>(BUTTON_HEIGHT + BUTTON_GAP);
+
+    Rectangle rectButton = { static_cast<float>(PANEL_PADDING), currentY, buttonWidth, static_cast<float>(BUTTON_HEIGHT) };
+    if (drawButton(rectButton, "Rect", editor.getTool() == ToolType::Rectangle) && canClick)
+    {
+        editor.setTool(ToolType::Rectangle);
+    }
+    currentY += static_cast<float>(BUTTON_HEIGHT + BUTTON_GAP);
+
+    Rectangle ellipseButton = { static_cast<float>(PANEL_PADDING), currentY, buttonWidth, static_cast<float>(BUTTON_HEIGHT) };
+    if (drawButton(ellipseButton, "Ellipse", editor.getTool() == ToolType::Ellipse) && canClick)
+    {
+        editor.setTool(ToolType::Ellipse);
+    }
+    currentY += static_cast<float>(BUTTON_HEIGHT + BUTTON_GAP);
+
+    Rectangle fillButton = { static_cast<float>(PANEL_PADDING), currentY, buttonWidth, static_cast<float>(BUTTON_HEIGHT) };
+    if (drawButton(fillButton, "Fill", editor.getTool() == ToolType::Fill) && canClick)
+    {
+        editor.setTool(ToolType::Fill);
+    }
+    currentY += static_cast<float>(BUTTON_HEIGHT + BUTTON_GAP);
+
     Rectangle pickerButton = { static_cast<float>(PANEL_PADDING), currentY, buttonWidth, static_cast<float>(BUTTON_HEIGHT) };
     if (drawButton(pickerButton, "Picker", editor.getTool() == ToolType::Eyedropper) && canClick)
     {
         editor.setTool(ToolType::Eyedropper);
     }
-    currentY += static_cast<float>(BUTTON_HEIGHT + PANEL_PADDING * 2);
+    currentY += static_cast<float>(BUTTON_HEIGHT + PANEL_PADDING + 4);
 
     DrawText("BRUSH", PANEL_PADDING, static_cast<int>(currentY), 12, THEME_TEXT_DIM);
     currentY += 20.0f;
@@ -172,6 +200,16 @@ void drawToolbar(Rectangle bounds, Editor& editor, bool canClick)
         }
 
         currentY += static_cast<float>(BUTTON_HEIGHT + BUTTON_GAP);
+    }
+
+    currentY += static_cast<float>(PANEL_PADDING - BUTTON_GAP + 4);
+    DrawText("SHAPE", PANEL_PADDING, static_cast<int>(currentY), 12, THEME_TEXT_DIM);
+    currentY += 20.0f;
+
+    Rectangle filledButton = { static_cast<float>(PANEL_PADDING), currentY, buttonWidth, static_cast<float>(BUTTON_HEIGHT) };
+    if (drawButton(filledButton, "Filled", editor.getFilledShapes()) && canClick)
+    {
+        editor.toggleFilledShapes();
     }
 }
 

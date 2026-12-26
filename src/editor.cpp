@@ -13,10 +13,12 @@ const Color DEFAULT_SECONDARY_COLOR = { 255, 255, 255, 255 };
 
 // Initializes a 64x64 canvas with default tools, colors, and zoom.
 Editor::Editor()
-    : canvas(INITIAL_CANVAS_SIZE, INITIAL_CANVAS_SIZE)
+    : canvas(INITIAL_CANVAS_SIZE, INITIAL_CANVAS_SIZE),
+      previewCanvas(INITIAL_CANVAS_SIZE, INITIAL_CANVAS_SIZE)
 {
     currentTool = ToolType::Pencil;
     brushSizeIndex = 0;
+    isFilledShapes = false;
     primaryColor = DEFAULT_PRIMARY_COLOR;
     secondaryColor = DEFAULT_SECONDARY_COLOR;
 
@@ -25,8 +27,18 @@ Editor::Editor()
     canvasOrigin = { 0.0f, 0.0f };
 
     isStrokeActive = false;
+    isShapePreviewActive = false;
     strokeUsesSecondary = false;
     previousPixel = { 0, 0 };
+    shapeStart = { 0, 0 };
+}
+
+// Returns true when the active tool drags a shape with live preview.
+bool Editor::isShapeTool() const
+{
+    return currentTool == ToolType::Line
+        || currentTool == ToolType::Rectangle
+        || currentTool == ToolType::Ellipse;
 }
 
 // Returns the color painted by the active tool (BLANK when erasing).
@@ -65,7 +77,27 @@ void Editor::applyEyedropper(Point pixel)
     }
 }
 
-// Starts a mouse stroke (or color pick) at the given canvas pixel.
+// Draws the currently selected shape onto target from shapeStart to endPixel.
+void Editor::drawActiveShape(Canvas& target, Point endPixel) const
+{
+    Color color = activeStrokeColor();
+    int brushSize = getBrushSize();
+
+    if (currentTool == ToolType::Line)
+    {
+        drawLine(target, shapeStart, endPixel, color, brushSize);
+    }
+    else if (currentTool == ToolType::Rectangle)
+    {
+        drawRectangle(target, shapeStart, endPixel, color, brushSize, isFilledShapes);
+    }
+    else if (currentTool == ToolType::Ellipse)
+    {
+        drawEllipse(target, shapeStart, endPixel, color, brushSize, isFilledShapes);
+    }
+}
+
+// Starts a mouse stroke, shape preview, or color pick at the given pixel.
 void Editor::beginStroke(Point pixel, bool useSecondary)
 {
     isStrokeActive = true;
@@ -78,10 +110,25 @@ void Editor::beginStroke(Point pixel, bool useSecondary)
         return;
     }
 
+    if (currentTool == ToolType::Fill)
+    {
+        floodFill(canvas, pixel, activeStrokeColor());
+        return;
+    }
+
+    if (isShapeTool())
+    {
+        isShapePreviewActive = true;
+        shapeStart = pixel;
+        previewCanvas = canvas;
+        drawActiveShape(previewCanvas, pixel);
+        return;
+    }
+
     drawPencil(canvas, pixel, activeStrokeColor(), getBrushSize());
 }
 
-// Continues the active stroke to the new pixel.
+// Continues the active stroke or updates the shape preview.
 void Editor::continueStroke(Point pixel)
 {
     if (!isStrokeActive)
@@ -95,17 +142,45 @@ void Editor::continueStroke(Point pixel)
         return;
     }
 
+    if (currentTool == ToolType::Fill)
+    {
+        return;
+    }
+
+    if (isShapePreviewActive)
+    {
+        previewCanvas = canvas;
+        drawActiveShape(previewCanvas, pixel);
+        return;
+    }
+
     drawLine(canvas, previousPixel, pixel, activeStrokeColor(), getBrushSize());
     previousPixel = pixel;
 }
 
-// Ends the current mouse stroke.
+// Ends the current stroke and commits any active shape preview to canvas.
 void Editor::endStroke()
 {
+    if (isShapePreviewActive)
+    {
+        canvas.setPixels(previewCanvas.getPixels());
+        isShapePreviewActive = false;
+    }
+
     isStrokeActive = false;
 }
 
-// Returns true while the user is actively dragging a stroke.
+// Cancels a shape drag without changing the real canvas.
+void Editor::cancelShape()
+{
+    if (isShapePreviewActive)
+    {
+        isShapePreviewActive = false;
+        isStrokeActive = false;
+    }
+}
+
+// Returns true while the user is actively dragging a stroke or shape.
 bool Editor::isDrawing() const
 {
     return isStrokeActive;
@@ -181,9 +256,14 @@ void Editor::fitToArea(Rectangle area)
     canvasOrigin.y = floor(area.y + (area.height - totalHeight) / 2.0f);
 }
 
-// Returns the canvas that should currently be shown on screen.
+// Returns the preview canvas during a shape drag, or the real canvas otherwise.
 const Canvas& Editor::getVisibleCanvas() const
 {
+    if (isShapePreviewActive)
+    {
+        return previewCanvas;
+    }
+
     return canvas;
 }
 
@@ -229,6 +309,24 @@ void Editor::changeBrushSize(int direction)
     }
 
     brushSizeIndex = nextIndex;
+}
+
+// Returns true when rectangles and ellipses should be drawn filled.
+bool Editor::getFilledShapes() const
+{
+    return isFilledShapes;
+}
+
+// Sets whether rectangles and ellipses are drawn filled.
+void Editor::setFilledShapes(bool filled)
+{
+    isFilledShapes = filled;
+}
+
+// Switches shapes between outline and filled mode.
+void Editor::toggleFilledShapes()
+{
+    isFilledShapes = !isFilledShapes;
 }
 
 // Returns the primary drawing color.

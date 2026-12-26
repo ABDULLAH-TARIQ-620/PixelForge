@@ -27,7 +27,7 @@ Rectangle computeDrawingArea()
 // Processes keyboard shortcuts for tools, colors, brush size, zoom, and fit.
 void handleShortcuts(Editor& editor, Rectangle drawingArea)
 {
-    if (IsKeyPressed(KEY_P))
+    if (IsKeyPressed(KEY_P) || IsKeyPressed(KEY_B))
     {
         editor.setTool(ToolType::Pencil);
     }
@@ -35,6 +35,31 @@ void handleShortcuts(Editor& editor, Rectangle drawingArea)
     if (IsKeyPressed(KEY_E))
     {
         editor.setTool(ToolType::Eraser);
+    }
+
+    if (IsKeyPressed(KEY_L))
+    {
+        editor.setTool(ToolType::Line);
+    }
+
+    if (IsKeyPressed(KEY_R))
+    {
+        editor.setTool(ToolType::Rectangle);
+    }
+
+    if (IsKeyPressed(KEY_O))
+    {
+        editor.setTool(ToolType::Ellipse);
+    }
+
+    if (IsKeyPressed(KEY_F))
+    {
+        editor.setTool(ToolType::Fill);
+    }
+
+    if (IsKeyPressed(KEY_T))
+    {
+        editor.toggleFilledShapes();
     }
 
     if (IsKeyPressed(KEY_I))
@@ -155,7 +180,12 @@ void handleCanvasInput(Editor& editor, Rectangle drawingArea, int& activeMouseBu
     }
     else if (editor.isDrawing())
     {
-        if (!IsMouseButtonDown(activeMouseButton))
+        if (IsKeyPressed(KEY_ESCAPE))
+        {
+            editor.cancelShape();
+            activeMouseButton = -1;
+        }
+        else if (!IsMouseButtonDown(activeMouseButton))
         {
             editor.endStroke();
             activeMouseButton = -1;

@@ -10,8 +10,8 @@ const int TOP_BAR_HEIGHT = 56;
 const int STATUS_BAR_HEIGHT = 28;
 
 const int PANEL_PADDING = 10;
-const int BUTTON_GAP = 8;
-const int BUTTON_HEIGHT = 34;
+const int BUTTON_GAP = 5;
+const int BUTTON_HEIGHT = 28;
 const int UI_FONT_SIZE = 15;
 const int TITLE_FONT_SIZE = 20;
 const int CHECKER_SIZE = 16;

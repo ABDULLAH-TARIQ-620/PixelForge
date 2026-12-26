@@ -11,6 +11,10 @@ enum class ToolType
 {
     Pencil,
     Eraser,
+    Line,
+    Rectangle,
+    Ellipse,
+    Fill,
     Eyedropper
 };
 
@@ -29,6 +33,7 @@ public:
     void beginStroke(Point pixel, bool useSecondary);
     void continueStroke(Point pixel);
     void endStroke();
+    void cancelShape();
     bool isDrawing() const;
 
     bool screenToCanvas(Vector2 screenPosition, Point& pixel) const;
@@ -42,6 +47,9 @@ public:
     int getBrushSize() const;
     void setBrushSize(int brushWidth);
     void changeBrushSize(int direction);
+    bool getFilledShapes() const;
+    void setFilledShapes(bool filled);
+    void toggleFilledShapes();
     Color getPrimaryColor() const;
     void setPrimaryColor(Color color);
     Color getSecondaryColor() const;
@@ -51,12 +59,16 @@ public:
     Vector2 getOrigin() const;
 
 private:
+    bool isShapeTool() const;
     Color activeStrokeColor() const;
     void applyEyedropper(Point pixel);
+    void drawActiveShape(Canvas& target, Point endPixel) const;
 
     Canvas canvas;
+    Canvas previewCanvas;
     ToolType currentTool;
     int brushSizeIndex;
+    bool isFilledShapes;
     Color primaryColor;
     Color secondaryColor;
 
@@ -65,6 +77,8 @@ private:
     Vector2 canvasOrigin;
 
     bool isStrokeActive;
+    bool isShapePreviewActive;
     bool strokeUsesSecondary;
     Point previousPixel;
+    Point shapeStart;
 };
