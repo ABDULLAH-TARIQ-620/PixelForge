@@ -77,9 +77,11 @@ bool drawButton(Rectangle bounds, const char* label, bool isSelected)
     return isHovered && IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
 }
 
-// Draws the top bar with the app title and view zoom controls.
-void drawTopBar(Rectangle bounds, Editor& editor, Rectangle drawingArea, bool canClick)
+// Draws the top bar with file, history, and view zoom controls.
+TopBarAction drawTopBar(Rectangle bounds, Editor& editor, Rectangle drawingArea, bool canClick)
 {
+    TopBarAction action = TopBarAction::None;
+
     DrawRectangleRec(bounds, THEME_PANEL);
     DrawRectangle(0, static_cast<int>(bounds.height) - 1, static_cast<int>(bounds.width), 1, THEME_PANEL_BORDER);
 
@@ -87,9 +89,28 @@ void drawTopBar(Rectangle bounds, Editor& editor, Rectangle drawingArea, bool ca
     DrawText("PixelForge", PANEL_PADDING + 4, titleY, TITLE_FONT_SIZE, THEME_TEXT);
 
     float buttonY = (bounds.height - static_cast<float>(BUTTON_HEIGHT)) / 2.0f;
-    Rectangle undoButton = { 142.0f, buttonY, 64.0f, static_cast<float>(BUTTON_HEIGHT) };
-    Rectangle redoButton = { 212.0f, buttonY, 64.0f, static_cast<float>(BUTTON_HEIGHT) };
-    Rectangle clearButton = { 282.0f, buttonY, 64.0f, static_cast<float>(BUTTON_HEIGHT) };
+    Rectangle openButton = { 130.0f, buttonY, 58.0f, static_cast<float>(BUTTON_HEIGHT) };
+    Rectangle saveButton = { 194.0f, buttonY, 58.0f, static_cast<float>(BUTTON_HEIGHT) };
+    Rectangle exportButton = { 258.0f, buttonY, 64.0f, static_cast<float>(BUTTON_HEIGHT) };
+
+    Rectangle undoButton = { 338.0f, buttonY, 54.0f, static_cast<float>(BUTTON_HEIGHT) };
+    Rectangle redoButton = { 398.0f, buttonY, 54.0f, static_cast<float>(BUTTON_HEIGHT) };
+    Rectangle clearButton = { 458.0f, buttonY, 56.0f, static_cast<float>(BUTTON_HEIGHT) };
+
+    if (drawButton(openButton, "Open", false) && canClick)
+    {
+        action = TopBarAction::Open;
+    }
+
+    if (drawButton(saveButton, "Save", false) && canClick)
+    {
+        action = TopBarAction::Save;
+    }
+
+    if (drawButton(exportButton, "Export", false) && canClick)
+    {
+        action = TopBarAction::Export;
+    }
 
     if (drawButton(undoButton, "Undo", false) && canClick && editor.canUndo())
     {
@@ -106,13 +127,13 @@ void drawTopBar(Rectangle bounds, Editor& editor, Rectangle drawingArea, bool ca
         editor.clearCanvas();
     }
 
-    Rectangle fitButton = { bounds.width - 74.0f, buttonY, 64.0f, static_cast<float>(BUTTON_HEIGHT) };
-    Rectangle zoomInButton = { fitButton.x - 48.0f, buttonY, 40.0f, static_cast<float>(BUTTON_HEIGHT) };
-    Rectangle zoomOutButton = { zoomInButton.x - 48.0f, buttonY, 40.0f, static_cast<float>(BUTTON_HEIGHT) };
+    Rectangle fitButton = { bounds.width - 62.0f, buttonY, 52.0f, static_cast<float>(BUTTON_HEIGHT) };
+    Rectangle zoomInButton = { fitButton.x - 40.0f, buttonY, 34.0f, static_cast<float>(BUTTON_HEIGHT) };
+    Rectangle zoomOutButton = { zoomInButton.x - 40.0f, buttonY, 34.0f, static_cast<float>(BUTTON_HEIGHT) };
 
     const char* zoomLabel = TextFormat("%d%%", editor.getZoom() * 100);
     int zoomTextWidth = MeasureText(zoomLabel, UI_FONT_SIZE);
-    int zoomTextX = static_cast<int>(zoomOutButton.x) - zoomTextWidth - 14;
+    int zoomTextX = static_cast<int>(zoomOutButton.x) - zoomTextWidth - 10;
     int zoomTextY = static_cast<int>((bounds.height - static_cast<float>(UI_FONT_SIZE)) / 2.0f);
     DrawText(zoomLabel, zoomTextX, zoomTextY, UI_FONT_SIZE, THEME_TEXT_DIM);
 
@@ -135,6 +156,8 @@ void drawTopBar(Rectangle bounds, Editor& editor, Rectangle drawingArea, bool ca
     {
         editor.fitToArea(drawingArea);
     }
+
+    return action;
 }
 
 // Draws the left toolbar with tool buttons and brush size buttons.
@@ -381,4 +404,39 @@ void drawColorPanel(Rectangle bounds, Editor& editor, int& activeSlider, bool ca
     currentY += SLIDER_HEIGHT + 6.0f;
     drawChannelSlider(Rectangle{ startX, currentY, innerWidth, SLIDER_HEIGHT }, "A", edited.a, Color{ 195, 200, 215, 255 }, 3, activeSlider, canInteract);
     editor.setPrimaryColor(edited);
+}
+
+// Draws the fading toast banner near the bottom of the window.
+void drawToast(Toast& toast)
+{
+    if (toast.secondsLeft <= 0.0f || toast.message.empty())
+    {
+        return;
+    }
+
+    toast.secondsLeft -= GetFrameTime();
+    if (toast.secondsLeft < 0.0f)
+    {
+        toast.secondsLeft = 0.0f;
+    }
+
+    int textWidth = MeasureText(toast.message.c_str(), UI_FONT_SIZE);
+    float boxWidth = static_cast<float>(textWidth + 28);
+    float boxHeight = 34.0f;
+    Rectangle box = {
+        (static_cast<float>(GetScreenWidth()) - boxWidth) / 2.0f,
+        static_cast<float>(GetScreenHeight()) - boxHeight - 38.0f,
+        boxWidth,
+        boxHeight
+    };
+
+    Color border = THEME_ACCENT;
+    if (toast.isError)
+    {
+        border = Color{ 230, 85, 85, 255 };
+    }
+
+    DrawRectangleRec(box, THEME_PANEL);
+    DrawRectangleLinesEx(box, 2.0f, border);
+    DrawText(toast.message.c_str(), static_cast<int>(box.x + 14.0f), static_cast<int>(box.y + 9.0f), UI_FONT_SIZE, THEME_TEXT);
 }

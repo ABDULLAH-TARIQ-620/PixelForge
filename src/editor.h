@@ -1,6 +1,7 @@
 #pragma once
 
 #include <raylib.h>
+#include <string>
 
 #include "canvas.h"
 #include "history.h"
@@ -44,6 +45,12 @@ public:
     bool canRedo() const;
     bool hasUnsaved() const;
     void setUnsaved(bool unsaved);
+
+    bool saveProject(const string& name, string& errorMessage);
+    bool openProject(const string& fileName, string& errorMessage);
+    bool exportImage(const string& name, string& errorMessage);
+    const string& getProjectName() const;
+    const string& getProjectPath() const;
 
     bool screenToCanvas(Vector2 screenPosition, Point& pixel) const;
     void zoomAt(Vector2 screenPosition, int direction);
@@ -92,4 +99,6 @@ private:
     bool strokeUsesSecondary;
     Point previousPixel;
     Point shapeStart;
+    string currentProjectName;
+    string currentProjectPath;
 };

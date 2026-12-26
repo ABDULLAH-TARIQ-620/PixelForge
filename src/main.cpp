@@ -1,6 +1,8 @@
 #include <raylib.h>
 
+#include "dialogs.h"
 #include "editor.h"
+#include "fileio.h"
 #include "theme.h"
 #include "ui.h"
 
@@ -24,10 +26,45 @@ Rectangle computeDrawingArea()
     };
 }
 
-// Processes keyboard shortcuts for tools, colors, brush size, zoom, and fit.
-void handleShortcuts(Editor& editor, Rectangle drawingArea)
+// Creates a point-filtered GPU texture matching width and height.
+Texture2D createCanvasTexture(int width, int height)
+{
+    Image blankImage = GenImageColor(width, height, BLANK);
+    Texture2D texture = LoadTextureFromImage(blankImage);
+    UnloadImage(blankImage);
+    SetTextureFilter(texture, TEXTURE_FILTER_POINT);
+    return texture;
+}
+
+// Triggers Save or Save As depending on whether the project already has a file.
+void triggerSave(Editor& editor, Dialogs& dialogs, Toast& toast, bool forceAskName)
+{
+    if (!forceAskName && !editor.getProjectPath().empty())
+    {
+        string errorMessage;
+        if (editor.saveProject(editor.getProjectName(), errorMessage))
+        {
+            toast.message = "Saved " + editor.getProjectName() + ".pxf";
+            toast.secondsLeft = 2.8f;
+            toast.isError = false;
+        }
+        else
+        {
+            toast.message = errorMessage;
+            toast.secondsLeft = 2.8f;
+            toast.isError = true;
+        }
+        return;
+    }
+
+    dialogs.openSaveDialog(editor.getProjectName());
+}
+
+// Processes keyboard shortcuts for files, history, tools, colors, and zoom.
+void handleShortcuts(Editor& editor, Dialogs& dialogs, Toast& toast, Rectangle drawingArea)
 {
     bool isCtrlDown = IsKeyDown(KEY_LEFT_CONTROL) || IsKeyDown(KEY_RIGHT_CONTROL);
+    bool isShiftDown = IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT);
 
     if (isCtrlDown)
     {
@@ -35,12 +72,22 @@ void handleShortcuts(Editor& editor, Rectangle drawingArea)
         {
             editor.undo();
         }
-
-        if (IsKeyPressed(KEY_Y))
+        else if (IsKeyPressed(KEY_Y))
         {
             editor.redo();
         }
-
+        else if (IsKeyPressed(KEY_S))
+        {
+            triggerSave(editor, dialogs, toast, isShiftDown);
+        }
+        else if (IsKeyPressed(KEY_O))
+        {
+            dialogs.openLoadDialog(editor, toast);
+        }
+        else if (IsKeyPressed(KEY_E))
+        {
+            dialogs.openExportDialog(editor.getProjectName());
+        }
         return;
     }
 
@@ -247,16 +294,25 @@ int main()
     SetWindowMinSize(MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT);
     SetExitKey(KEY_NULL);
     SetTargetFPS(TARGET_FPS);
+    ChangeDirectory(GetApplicationDirectory());
+
+    Toast toast = { "", 0.0f, false };
+    string folderError;
+    if (!ensureProjectFolders(folderError))
+    {
+        toast.message = folderError;
+        toast.secondsLeft = 3.5f;
+        toast.isError = true;
+    }
 
     Editor editor;
+    Dialogs dialogs;
     Rectangle drawingArea = computeDrawingArea();
     editor.fitToArea(drawingArea);
 
-    const Canvas& initialCanvas = editor.getVisibleCanvas();
-    Image blankImage = GenImageColor(initialCanvas.getWidth(), initialCanvas.getHeight(), BLANK);
-    Texture2D canvasTexture = LoadTextureFromImage(blankImage);
-    UnloadImage(blankImage);
-    SetTextureFilter(canvasTexture, TEXTURE_FILTER_POINT);
+    int textureWidth = editor.getVisibleCanvas().getWidth();
+    int textureHeight = editor.getVisibleCanvas().getHeight();
+    Texture2D canvasTexture = createCanvasTexture(textureWidth, textureHeight);
 
     int activeSlider = -1;
     int activeMouseButton = -1;
@@ -270,18 +326,31 @@ int main()
             editor.fitToArea(drawingArea);
         }
 
-        if (!editor.isDrawing() && activeSlider == -1)
+        if (!dialogs.isOpen())
         {
-            handleShortcuts(editor, drawingArea);
-            handleKeyboardPan(editor);
-            handleCanvasInput(editor, drawingArea, activeMouseButton);
-        }
-        else if (editor.isDrawing())
-        {
-            handleCanvasInput(editor, drawingArea, activeMouseButton);
+            if (!editor.isDrawing() && activeSlider == -1)
+            {
+                handleShortcuts(editor, dialogs, toast, drawingArea);
+                handleKeyboardPan(editor);
+                handleCanvasInput(editor, drawingArea, activeMouseButton);
+            }
+            else if (editor.isDrawing())
+            {
+                handleCanvasInput(editor, drawingArea, activeMouseButton);
+            }
         }
 
-        UpdateTexture(canvasTexture, editor.getVisibleCanvas().getPixels().data());
+        const Canvas& visibleCanvas = editor.getVisibleCanvas();
+        if (visibleCanvas.getWidth() != textureWidth || visibleCanvas.getHeight() != textureHeight)
+        {
+            UnloadTexture(canvasTexture);
+            textureWidth = visibleCanvas.getWidth();
+            textureHeight = visibleCanvas.getHeight();
+            canvasTexture = createCanvasTexture(textureWidth, textureHeight);
+            editor.fitToArea(drawingArea);
+        }
+
+        UpdateTexture(canvasTexture, visibleCanvas.getPixels().data());
 
         Rectangle topBar = { 0.0f, 0.0f, static_cast<float>(GetScreenWidth()), static_cast<float>(TOP_BAR_HEIGHT) };
         Rectangle toolbar = {
@@ -297,14 +366,30 @@ int main()
             static_cast<float>(GetScreenHeight() - TOP_BAR_HEIGHT)
         };
 
-        bool canClickPanels = !editor.isDrawing() && activeSlider == -1;
+        bool canClickPanels = !dialogs.isOpen() && !editor.isDrawing() && activeSlider == -1;
 
         BeginDrawing();
         ClearBackground(THEME_BG);
         drawCanvasArea(editor, canvasTexture, drawingArea);
         drawToolbar(toolbar, editor, canClickPanels);
-        drawColorPanel(colorPanel, editor, activeSlider, !editor.isDrawing());
-        drawTopBar(topBar, editor, drawingArea, canClickPanels);
+        drawColorPanel(colorPanel, editor, activeSlider, !dialogs.isOpen() && !editor.isDrawing());
+        TopBarAction topAction = drawTopBar(topBar, editor, drawingArea, canClickPanels);
+
+        if (topAction == TopBarAction::Open)
+        {
+            dialogs.openLoadDialog(editor, toast);
+        }
+        else if (topAction == TopBarAction::Save)
+        {
+            triggerSave(editor, dialogs, toast, false);
+        }
+        else if (topAction == TopBarAction::Export)
+        {
+            dialogs.openExportDialog(editor.getProjectName());
+        }
+
+        dialogs.updateAndDraw(editor, toast);
+        drawToast(toast);
         EndDrawing();
     }
 

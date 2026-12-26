@@ -1,6 +1,7 @@
 #include <cmath>
 
 #include "editor.h"
+#include "fileio.h"
 #include "tools.h"
 
 using namespace std;
@@ -269,6 +270,69 @@ bool Editor::hasUnsaved() const
 void Editor::setUnsaved(bool unsaved)
 {
     hasUnsavedChanges = unsaved;
+}
+
+// Saves the current canvas to saves/name.pxf.
+bool Editor::saveProject(const string& name, string& errorMessage)
+{
+    string path = "saves/" + name + ".pxf";
+    if (!writeProjectFile(canvas, path, errorMessage))
+    {
+        return false;
+    }
+
+    currentProjectName = name;
+    currentProjectPath = path;
+    hasUnsavedChanges = false;
+    return true;
+}
+
+// Opens saves/fileName and replaces the canvas only if validation succeeds.
+bool Editor::openProject(const string& fileName, string& errorMessage)
+{
+    string path = "saves/" + fileName;
+    Canvas loadedCanvas(1, 1);
+    if (!readProjectFile(loadedCanvas, path, errorMessage))
+    {
+        return false;
+    }
+
+    canvas = loadedCanvas;
+    previewCanvas = loadedCanvas;
+    history.reset();
+    hasUnsavedChanges = false;
+    currentProjectPath = path;
+
+    size_t dotPos = fileName.rfind('.');
+    if (dotPos != string::npos)
+    {
+        currentProjectName = fileName.substr(0, dotPos);
+    }
+    else
+    {
+        currentProjectName = fileName;
+    }
+
+    return true;
+}
+
+// Exports the current canvas to exports/name.png.
+bool Editor::exportImage(const string& name, string& errorMessage)
+{
+    string path = "exports/" + name + ".png";
+    return writePngFile(canvas, path, errorMessage);
+}
+
+// Returns the active project name without folder or extension.
+const string& Editor::getProjectName() const
+{
+    return currentProjectName;
+}
+
+// Returns the active project file path, or empty if untitled.
+const string& Editor::getProjectPath() const
+{
+    return currentProjectPath;
 }
 
 // Returns true while the user is actively dragging a stroke or shape.
