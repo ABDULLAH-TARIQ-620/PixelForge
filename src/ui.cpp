@@ -10,6 +10,119 @@ const int PALETTE_COLUMNS = 4;
 const int SWATCH_CHECKER_SIZE = 8;
 const float SLIDER_HEIGHT = 24.0f;
 const float PALETTE_ROW_HEIGHT = 38.0f;
+const float UI_FONT_SPACING = 0.5f;
+
+static Font uiFont;
+static bool hasCustomFont = false;
+static Texture2D brushIconTexture;
+static bool hasBrushIcon = false;
+
+// Loads the smooth Calibri font (with fallbacks) and the PixelForge brush sprite.
+void initUiTheme()
+{
+    const char* fontPaths[4] = {
+        "assets/ui_font.ttf",
+        "C:\\Windows\\Fonts\\calibri.ttf",
+        "C:\\Windows\\Fonts\\Candara.ttf",
+        "C:\\Windows\\Fonts\\segoeui.ttf"
+    };
+
+    hasCustomFont = false;
+    for (int i = 0; i < 4; i++)
+    {
+        if (FileExists(fontPaths[i]))
+        {
+            uiFont = LoadFontEx(fontPaths[i], 36, nullptr, 0);
+            SetTextureFilter(uiFont.texture, TEXTURE_FILTER_BILINEAR);
+            hasCustomFont = true;
+            break;
+        }
+    }
+
+    if (!hasCustomFont)
+    {
+        uiFont = GetFontDefault();
+    }
+
+    const char* spritePaths[2] = { "assets/brush.png", "exports/Brush.png" };
+    hasBrushIcon = false;
+    for (int i = 0; i < 2; i++)
+    {
+        if (FileExists(spritePaths[i]))
+        {
+            Image iconImage = LoadImage(spritePaths[i]);
+            Rectangle bounds = GetImageAlphaBorder(iconImage, 0.01f);
+            if (bounds.width > 0.0f && bounds.height > 0.0f)
+            {
+                ImageCrop(&iconImage, bounds);
+            }
+            SetWindowIcon(iconImage);
+            brushIconTexture = LoadTextureFromImage(iconImage);
+            SetTextureFilter(brushIconTexture, TEXTURE_FILTER_POINT);
+            UnloadImage(iconImage);
+            hasBrushIcon = true;
+            break;
+        }
+    }
+}
+
+// Releases the loaded UI font and brush icon texture before closing.
+void unloadUiTheme()
+{
+    if (hasCustomFont)
+    {
+        UnloadFont(uiFont);
+        hasCustomFont = false;
+    }
+
+    if (hasBrushIcon)
+    {
+        UnloadTexture(brushIconTexture);
+        hasBrushIcon = false;
+    }
+}
+
+// Draws smooth UI text using the loaded rounded font.
+void drawUiText(const char* text, int x, int y, int fontSize, Color color)
+{
+    if (!hasCustomFont)
+    {
+        DrawText(text, x, y, fontSize, color);
+        return;
+    }
+
+    Vector2 pos = { static_cast<float>(x), static_cast<float>(y) };
+    DrawTextEx(uiFont, text, pos, static_cast<float>(fontSize), UI_FONT_SPACING, color);
+}
+
+// Measures text width in pixels for the loaded UI font.
+int measureUiText(const char* text, int fontSize)
+{
+    if (!hasCustomFont)
+    {
+        return MeasureText(text, fontSize);
+    }
+
+    Vector2 measured = MeasureTextEx(uiFont, text, static_cast<float>(fontSize), UI_FONT_SPACING);
+    return static_cast<int>(measured.x);
+}
+
+// Draws the user's pixel-art brush sprite inside destRect.
+static void drawBrushSprite(Rectangle destRect)
+{
+    if (!hasBrushIcon)
+    {
+        return;
+    }
+
+    Rectangle source = {
+        0.0f,
+        0.0f,
+        static_cast<float>(brushIconTexture.width),
+        static_cast<float>(brushIconTexture.height)
+    };
+    DrawTexturePro(brushIconTexture, source, destRect, Vector2{ 0.0f, 0.0f }, 0.0f, WHITE);
+}
 
 // Draws a checkerboard inside the given rectangle using squareSize tiles.
 void drawCheckerboard(int originX, int originY, int areaWidth, int areaHeight, int squareSize)
@@ -79,18 +192,58 @@ bool drawActionButton(Rectangle bounds, const char* label, bool isSelected, bool
         backgroundColor = THEME_BUTTON_HOVER;
     }
 
-    DrawRectangleRounded(bounds, 0.22f, 6, backgroundColor);
-    DrawRectangleRoundedLinesEx(bounds, 0.22f, 6, 1.0f, borderColor);
+    DrawRectangleRounded(bounds, 0.25f, 6, backgroundColor);
+    DrawRectangleRoundedLinesEx(bounds, 0.25f, 6, 1.0f, borderColor);
 
-    int textWidth = MeasureText(label, UI_FONT_SIZE);
+    int textWidth = measureUiText(label, UI_FONT_SIZE);
     int textX = static_cast<int>(bounds.x + (bounds.width - static_cast<float>(textWidth)) / 2.0f);
     int textY = static_cast<int>(bounds.y + (bounds.height - static_cast<float>(UI_FONT_SIZE)) / 2.0f);
-    DrawText(label, textX, textY, UI_FONT_SIZE, textColor);
+    drawUiText(label, textX, textY, UI_FONT_SIZE, textColor);
 
     return isHovered && IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
 }
 
-// Draws the top bar with file, history, and view zoom controls.
+// Draws the Pencil button with the custom brush sprite icon beside its label.
+static bool drawPencilButton(Rectangle bounds, bool isSelected)
+{
+    Vector2 mousePosition = GetMousePosition();
+    bool isHovered = CheckCollisionPointRec(mousePosition, bounds);
+
+    Color backgroundColor = THEME_BUTTON;
+    Color borderColor = THEME_PANEL_BORDER;
+
+    if (isSelected)
+    {
+        backgroundColor = THEME_BUTTON_ACTIVE;
+        borderColor = THEME_ACCENT;
+    }
+    else if (isHovered)
+    {
+        backgroundColor = THEME_BUTTON_HOVER;
+    }
+
+    DrawRectangleRounded(bounds, 0.25f, 6, backgroundColor);
+    DrawRectangleRoundedLinesEx(bounds, 0.25f, 6, 1.0f, borderColor);
+
+    if (hasBrushIcon)
+    {
+        drawBrushSprite(Rectangle{ bounds.x + 7.0f, bounds.y + 5.0f, 18.0f, 18.0f });
+        int textX = static_cast<int>(bounds.x + 30.0f);
+        int textY = static_cast<int>(bounds.y + (bounds.height - static_cast<float>(UI_FONT_SIZE)) / 2.0f);
+        drawUiText("Pencil", textX, textY, UI_FONT_SIZE, THEME_TEXT);
+    }
+    else
+    {
+        int textWidth = measureUiText("Pencil", UI_FONT_SIZE);
+        int textX = static_cast<int>(bounds.x + (bounds.width - static_cast<float>(textWidth)) / 2.0f);
+        int textY = static_cast<int>(bounds.y + (bounds.height - static_cast<float>(UI_FONT_SIZE)) / 2.0f);
+        drawUiText("Pencil", textX, textY, UI_FONT_SIZE, THEME_TEXT);
+    }
+
+    return isHovered && IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
+}
+
+// Draws the top bar with logo sprite, file, history, and view zoom controls.
 TopBarAction drawTopBar(Rectangle bounds, Editor& editor, Rectangle drawingArea, bool canClick)
 {
     TopBarAction action = TopBarAction::None;
@@ -98,21 +251,33 @@ TopBarAction drawTopBar(Rectangle bounds, Editor& editor, Rectangle drawingArea,
     DrawRectangleRec(bounds, THEME_PANEL);
     DrawRectangle(0, static_cast<int>(bounds.height) - 1, static_cast<int>(bounds.width), 1, THEME_PANEL_BORDER);
 
+    if (hasBrushIcon)
+    {
+        Rectangle logoBadge = { 10.0f, (bounds.height - 32.0f) / 2.0f, 32.0f, 32.0f };
+        DrawRectangleRounded(logoBadge, 0.25f, 6, THEME_BG);
+        DrawRectangleRoundedLinesEx(logoBadge, 0.25f, 6, 1.0f, THEME_PANEL_BORDER);
+        drawBrushSprite(Rectangle{ logoBadge.x + 4.0f, logoBadge.y + 4.0f, 24.0f, 24.0f });
+    }
+    else
+    {
+        DrawRectangleRounded(Rectangle{ 10.0f, (bounds.height - 22.0f) / 2.0f, 6.0f, 22.0f }, 0.5f, 4, THEME_BUTTON_ACTIVE);
+    }
+
+    int titleX = hasBrushIcon ? 48 : 22;
     int titleY = static_cast<int>((bounds.height - static_cast<float>(TITLE_FONT_SIZE)) / 2.0f);
-    DrawRectangleRounded(Rectangle{ 10.0f, (bounds.height - 22.0f) / 2.0f, 6.0f, 22.0f }, 0.5f, 4, THEME_BUTTON_ACTIVE);
-    DrawText("PixelForge", 22, titleY, TITLE_FONT_SIZE, THEME_TEXT);
+    drawUiText("PixelForge", titleX, titleY, TITLE_FONT_SIZE, THEME_TEXT);
 
     float buttonY = (bounds.height - static_cast<float>(BUTTON_HEIGHT)) / 2.0f;
-    Rectangle newButton = { 134.0f, buttonY, 48.0f, static_cast<float>(BUTTON_HEIGHT) };
-    Rectangle openButton = { 188.0f, buttonY, 54.0f, static_cast<float>(BUTTON_HEIGHT) };
-    Rectangle saveButton = { 246.0f, buttonY, 52.0f, static_cast<float>(BUTTON_HEIGHT) };
-    Rectangle exportButton = { 304.0f, buttonY, 62.0f, static_cast<float>(BUTTON_HEIGHT) };
+    Rectangle newButton = { 164.0f, buttonY, 50.0f, static_cast<float>(BUTTON_HEIGHT) };
+    Rectangle openButton = { 220.0f, buttonY, 56.0f, static_cast<float>(BUTTON_HEIGHT) };
+    Rectangle saveButton = { 282.0f, buttonY, 54.0f, static_cast<float>(BUTTON_HEIGHT) };
+    Rectangle exportButton = { 342.0f, buttonY, 64.0f, static_cast<float>(BUTTON_HEIGHT) };
 
-    DrawRectangle(374, static_cast<int>(buttonY), 1, BUTTON_HEIGHT, THEME_PANEL_BORDER);
+    DrawRectangle(414, static_cast<int>(buttonY), 1, BUTTON_HEIGHT, THEME_PANEL_BORDER);
 
-    Rectangle undoButton = { 384.0f, buttonY, 52.0f, static_cast<float>(BUTTON_HEIGHT) };
-    Rectangle redoButton = { 442.0f, buttonY, 52.0f, static_cast<float>(BUTTON_HEIGHT) };
-    Rectangle clearButton = { 500.0f, buttonY, 54.0f, static_cast<float>(BUTTON_HEIGHT) };
+    Rectangle undoButton = { 424.0f, buttonY, 54.0f, static_cast<float>(BUTTON_HEIGHT) };
+    Rectangle redoButton = { 484.0f, buttonY, 54.0f, static_cast<float>(BUTTON_HEIGHT) };
+    Rectangle clearButton = { 544.0f, buttonY, 56.0f, static_cast<float>(BUTTON_HEIGHT) };
 
     if (drawButton(newButton, "New", false) && canClick)
     {
@@ -154,10 +319,10 @@ TopBarAction drawTopBar(Rectangle bounds, Editor& editor, Rectangle drawingArea,
     Rectangle zoomOutButton = { zoomInButton.x - 40.0f, buttonY, 34.0f, static_cast<float>(BUTTON_HEIGHT) };
 
     const char* zoomLabel = TextFormat("%d%%", editor.getZoom() * 100);
-    int zoomTextWidth = MeasureText(zoomLabel, UI_FONT_SIZE);
+    int zoomTextWidth = measureUiText(zoomLabel, UI_FONT_SIZE);
     int zoomTextX = static_cast<int>(zoomOutButton.x) - zoomTextWidth - 10;
     int zoomTextY = static_cast<int>((bounds.height - static_cast<float>(UI_FONT_SIZE)) / 2.0f);
-    DrawText(zoomLabel, zoomTextX, zoomTextY, UI_FONT_SIZE, THEME_TEXT_DIM);
+    drawUiText(zoomLabel, zoomTextX, zoomTextY, UI_FONT_SIZE, THEME_TEXT_DIM);
 
     Vector2 areaCenter = {
         drawingArea.x + drawingArea.width / 2.0f,
@@ -197,11 +362,11 @@ void drawToolbar(Rectangle bounds, Editor& editor, bool canClick)
     float buttonWidth = bounds.width - static_cast<float>(PANEL_PADDING * 2);
     float currentY = bounds.y + static_cast<float>(PANEL_PADDING);
 
-    DrawText("TOOLS", PANEL_PADDING, static_cast<int>(currentY), 12, THEME_TEXT_DIM);
+    drawUiText("TOOLS", PANEL_PADDING, static_cast<int>(currentY), 13, THEME_TEXT_DIM);
     currentY += 20.0f;
 
     Rectangle pencilButton = { static_cast<float>(PANEL_PADDING), currentY, buttonWidth, static_cast<float>(BUTTON_HEIGHT) };
-    if (drawButton(pencilButton, "Pencil", editor.getTool() == ToolType::Pencil) && canClick)
+    if (drawPencilButton(pencilButton, editor.getTool() == ToolType::Pencil) && canClick)
     {
         editor.setTool(ToolType::Pencil);
     }
@@ -250,7 +415,7 @@ void drawToolbar(Rectangle bounds, Editor& editor, bool canClick)
     currentY += static_cast<float>(BUTTON_HEIGHT + PANEL_PADDING + 4);
     DrawRectangle(PANEL_PADDING, static_cast<int>(currentY - 7.0f), static_cast<int>(buttonWidth), 1, THEME_PANEL_BORDER);
 
-    DrawText("BRUSH", PANEL_PADDING, static_cast<int>(currentY), 12, THEME_TEXT_DIM);
+    drawUiText("BRUSH", PANEL_PADDING, static_cast<int>(currentY), 13, THEME_TEXT_DIM);
     currentY += 20.0f;
 
     for (int i = 0; i < BRUSH_SIZE_COUNT; i++)
@@ -269,7 +434,7 @@ void drawToolbar(Rectangle bounds, Editor& editor, bool canClick)
 
     currentY += static_cast<float>(PANEL_PADDING - BUTTON_GAP + 4);
     DrawRectangle(PANEL_PADDING, static_cast<int>(currentY - 5.0f), static_cast<int>(buttonWidth), 1, THEME_PANEL_BORDER);
-    DrawText("SHAPE", PANEL_PADDING, static_cast<int>(currentY), 12, THEME_TEXT_DIM);
+    drawUiText("SHAPE", PANEL_PADDING, static_cast<int>(currentY), 13, THEME_TEXT_DIM);
     currentY += 20.0f;
 
     Rectangle filledButton = { static_cast<float>(PANEL_PADDING), currentY, buttonWidth, static_cast<float>(BUTTON_HEIGHT) };
@@ -291,13 +456,13 @@ static void drawColorSwatchBox(Rectangle bounds, Color color, const char* label)
     );
     DrawRectangleRec(bounds, color);
     DrawRectangleLinesEx(bounds, 2.0f, THEME_ACCENT);
-    DrawText(label, static_cast<int>(bounds.x), static_cast<int>(bounds.y + bounds.height + 4.0f), 12, THEME_TEXT_DIM);
+    drawUiText(label, static_cast<int>(bounds.x), static_cast<int>(bounds.y + bounds.height + 4.0f), 13, THEME_TEXT_DIM);
 }
 
 // Draws one RGBA channel slider and updates value while dragged.
 static void drawChannelSlider(Rectangle bounds, const char* label, unsigned char& value, Color fillColor, int sliderId, int& activeSlider, bool canInteract)
 {
-    DrawText(label, static_cast<int>(bounds.x), static_cast<int>(bounds.y + 4.0f), UI_FONT_SIZE, THEME_TEXT);
+    drawUiText(label, static_cast<int>(bounds.x), static_cast<int>(bounds.y + 4.0f), UI_FONT_SIZE, THEME_TEXT);
 
     Rectangle track = { bounds.x + 22.0f, bounds.y + 4.0f, bounds.width - 66.0f, 16.0f };
     Vector2 mousePosition = GetMousePosition();
@@ -337,7 +502,7 @@ static void drawChannelSlider(Rectangle bounds, const char* label, unsigned char
     DrawRectangleRoundedLinesEx(track, 0.5f, 6, 1.0f, THEME_PANEL_BORDER);
     DrawCircle(static_cast<int>(track.x + filledWidth), static_cast<int>(track.y + track.height / 2.0f), 7.0f, THEME_TEXT);
 
-    DrawText(TextFormat("%d", value), static_cast<int>(track.x + track.width + 8.0f), static_cast<int>(bounds.y + 4.0f), UI_FONT_SIZE, THEME_TEXT);
+    drawUiText(TextFormat("%d", value), static_cast<int>(track.x + track.width + 8.0f), static_cast<int>(bounds.y + 4.0f), UI_FONT_SIZE, THEME_TEXT);
 }
 
 // Draws the 4x4 palette grid and applies left/right clicks to primary/secondary colors.
@@ -359,7 +524,7 @@ static void drawPaletteGrid(float startX, float startY, float panelInnerWidth, E
         };
 
         Color swatchColor = PALETTE_COLORS[i];
-        DrawRectangleRounded(swatch, 0.16f, 4, swatchColor);
+        DrawRectangleRounded(swatch, 0.18f, 6, swatchColor);
 
         Color borderColor = THEME_PANEL_BORDER;
         float borderWidth = 1.0f;
@@ -374,7 +539,7 @@ static void drawPaletteGrid(float startX, float startY, float panelInnerWidth, E
             borderWidth = 2.0f;
         }
 
-        DrawRectangleRoundedLinesEx(swatch, 0.16f, 4, borderWidth, borderColor);
+        DrawRectangleRoundedLinesEx(swatch, 0.18f, 6, borderWidth, borderColor);
 
         if (canInteract && CheckCollisionPointRec(mousePosition, swatch))
         {
@@ -400,7 +565,7 @@ void drawColorPanel(Rectangle bounds, Editor& editor, int& activeSlider, bool ca
     float innerWidth = bounds.width - static_cast<float>(PANEL_PADDING * 2);
     float currentY = bounds.y + static_cast<float>(PANEL_PADDING);
 
-    DrawText("COLORS", static_cast<int>(startX), static_cast<int>(currentY), 12, THEME_TEXT_DIM);
+    drawUiText("COLORS", static_cast<int>(startX), static_cast<int>(currentY), 13, THEME_TEXT_DIM);
     currentY += 18.0f;
 
     drawColorSwatchBox(Rectangle{ startX, currentY, 48.0f, 38.0f }, editor.getPrimaryColor(), "Primary");
@@ -414,14 +579,14 @@ void drawColorPanel(Rectangle bounds, Editor& editor, int& activeSlider, bool ca
 
     currentY += 62.0f;
     DrawRectangle(static_cast<int>(startX), static_cast<int>(currentY - 5.0f), static_cast<int>(innerWidth), 1, THEME_PANEL_BORDER);
-    DrawText("PALETTE (L: Primary / R: Second)", static_cast<int>(startX), static_cast<int>(currentY), 12, THEME_TEXT_DIM);
+    drawUiText("PALETTE (L: Primary / R: Second)", static_cast<int>(startX), static_cast<int>(currentY), 13, THEME_TEXT_DIM);
     currentY += 18.0f;
 
     drawPaletteGrid(startX, currentY, innerWidth, editor, canInteract && activeSlider == -1);
     currentY += (PALETTE_ROW_HEIGHT + 6.0f) * 4.0f + 10.0f;
 
     DrawRectangle(static_cast<int>(startX), static_cast<int>(currentY - 6.0f), static_cast<int>(innerWidth), 1, THEME_PANEL_BORDER);
-    DrawText("PRIMARY RGBA", static_cast<int>(startX), static_cast<int>(currentY), 12, THEME_TEXT_DIM);
+    drawUiText("PRIMARY RGBA", static_cast<int>(startX), static_cast<int>(currentY), 13, THEME_TEXT_DIM);
     currentY += 18.0f;
 
     Color edited = editor.getPrimaryColor();
@@ -436,7 +601,7 @@ void drawColorPanel(Rectangle bounds, Editor& editor, int& activeSlider, bool ca
 
     currentY += SLIDER_HEIGHT + 14.0f;
     DrawRectangle(static_cast<int>(startX), static_cast<int>(currentY - 6.0f), static_cast<int>(innerWidth), 1, THEME_PANEL_BORDER);
-    DrawText("VIEW", static_cast<int>(startX), static_cast<int>(currentY), 12, THEME_TEXT_DIM);
+    drawUiText("VIEW", static_cast<int>(startX), static_cast<int>(currentY), 13, THEME_TEXT_DIM);
     currentY += 18.0f;
 
     Rectangle gridButton = { startX, currentY, innerWidth, static_cast<float>(BUTTON_HEIGHT) };
@@ -500,7 +665,7 @@ void drawStatusBar(Rectangle bounds, const Editor& editor, Point hoveredPixel, b
         toolDisplayName(editor),
         editor.getBrushSize()
     );
-    DrawText(leftInfo, PANEL_PADDING + 4, textY, 14, THEME_TEXT_DIM);
+    drawUiText(leftInfo, PANEL_PADDING + 4, textY, 15, THEME_TEXT_DIM);
 
     const char* projectLabel = "Untitled";
     if (!editor.getProjectName().empty())
@@ -511,8 +676,8 @@ void drawStatusBar(Rectangle bounds, const Editor& editor, Point hoveredPixel, b
     const char* saveState = editor.hasUnsaved() ? "Unsaved changes" : "Saved";
     Color stateColor = editor.hasUnsaved() ? Color{ 240, 175, 80, 255 } : Color{ 110, 200, 140, 255 };
     const char* rightInfo = TextFormat("%s  -  %s", projectLabel, saveState);
-    int rightWidth = MeasureText(rightInfo, 14);
-    DrawText(rightInfo, static_cast<int>(bounds.width) - rightWidth - PANEL_PADDING - 4, textY, 14, stateColor);
+    int rightWidth = measureUiText(rightInfo, 15);
+    drawUiText(rightInfo, static_cast<int>(bounds.width) - rightWidth - PANEL_PADDING - 4, textY, 15, stateColor);
 }
 
 // Draws the fading toast banner near the bottom of the window.
@@ -529,7 +694,7 @@ void drawToast(Toast& toast)
         toast.secondsLeft = 0.0f;
     }
 
-    int textWidth = MeasureText(toast.message.c_str(), UI_FONT_SIZE);
+    int textWidth = measureUiText(toast.message.c_str(), UI_FONT_SIZE);
     float boxWidth = static_cast<float>(textWidth + 28);
     float boxHeight = 34.0f;
     Rectangle box = {
@@ -545,7 +710,7 @@ void drawToast(Toast& toast)
         border = Color{ 230, 85, 85, 255 };
     }
 
-    DrawRectangleRec(box, THEME_PANEL);
-    DrawRectangleLinesEx(box, 2.0f, border);
-    DrawText(toast.message.c_str(), static_cast<int>(box.x + 14.0f), static_cast<int>(box.y + 9.0f), UI_FONT_SIZE, THEME_TEXT);
+    DrawRectangleRounded(box, 0.25f, 6, THEME_PANEL);
+    DrawRectangleRoundedLinesEx(box, 0.25f, 6, 2.0f, border);
+    drawUiText(toast.message.c_str(), static_cast<int>(box.x + 14.0f), static_cast<int>(box.y + 9.0f), UI_FONT_SIZE, THEME_TEXT);
 }

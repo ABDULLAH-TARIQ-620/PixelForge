@@ -225,19 +225,19 @@ void Dialogs::drawNameDialog(Editor& editor, Toast& toast)
         actionLabel = "Export";
     }
 
-    DrawText(title, static_cast<int>(box.x + 18.0f), static_cast<int>(box.y + 16.0f), 18, THEME_TEXT);
-    DrawText("Name (letters, digits, - or _):", static_cast<int>(box.x + 18.0f), static_cast<int>(box.y + 46.0f), 14, THEME_TEXT_DIM);
+    drawUiText(title, static_cast<int>(box.x + 18.0f), static_cast<int>(box.y + 16.0f), 20, THEME_TEXT);
+    drawUiText("Name (letters, digits, - or _):", static_cast<int>(box.x + 18.0f), static_cast<int>(box.y + 46.0f), 15, THEME_TEXT_DIM);
 
     Rectangle inputRect = { box.x + 18.0f, box.y + 70.0f, boxWidth - 36.0f, 34.0f };
     DrawRectangleRounded(inputRect, 0.14f, 6, THEME_BG);
     DrawRectangleRoundedLinesEx(inputRect, 0.14f, 6, 1.5f, THEME_ACCENT);
 
     string shown = nameInput + "_";
-    DrawText(shown.c_str(), static_cast<int>(inputRect.x + 10.0f), static_cast<int>(inputRect.y + 9.0f), 16, THEME_TEXT);
+    drawUiText(shown.c_str(), static_cast<int>(inputRect.x + 10.0f), static_cast<int>(inputRect.y + 8.0f), 17, THEME_TEXT);
 
     if (!inlineError.empty())
     {
-        DrawText(inlineError.c_str(), static_cast<int>(box.x + 18.0f), static_cast<int>(box.y + 112.0f), 13, Color{ 240, 110, 110, 255 });
+        drawUiText(inlineError.c_str(), static_cast<int>(box.x + 18.0f), static_cast<int>(box.y + 112.0f), 14, Color{ 240, 110, 110, 255 });
     }
 
     Rectangle confirmButton = { box.x + boxWidth - 196.0f, box.y + boxHeight - 46.0f, 84.0f, 32.0f };
@@ -268,7 +268,7 @@ void Dialogs::drawOpenDialog(Editor& editor, Toast& toast, bool& needsViewFit)
 
     DrawRectangleRounded(box, 0.04f, 8, THEME_PANEL);
     DrawRectangleRoundedLinesEx(box, 0.04f, 8, 2.0f, THEME_PANEL_BORDER);
-    DrawText("Open Project (saves/)", static_cast<int>(box.x + 18.0f), static_cast<int>(box.y + 16.0f), 18, THEME_TEXT);
+    drawUiText("Open Project (saves/)", static_cast<int>(box.x + 18.0f), static_cast<int>(box.y + 16.0f), 20, THEME_TEXT);
 
     int maxScroll = static_cast<int>(fileNames.size()) - OPEN_VISIBLE_ROWS;
     if (maxScroll < 0)
@@ -289,7 +289,7 @@ void Dialogs::drawOpenDialog(Editor& editor, Toast& toast, bool& needsViewFit)
     float listY = box.y + 50.0f;
     if (fileNames.empty())
     {
-        DrawText("No saved .pxf files yet.", static_cast<int>(box.x + 18.0f), static_cast<int>(listY + 10.0f), 15, THEME_TEXT_DIM);
+        drawUiText("No saved .pxf files yet.", static_cast<int>(box.x + 18.0f), static_cast<int>(listY + 10.0f), 16, THEME_TEXT_DIM);
     }
 
     for (int row = 0; row < OPEN_VISIBLE_ROWS; row++)
@@ -339,8 +339,8 @@ void Dialogs::drawNewCanvasDialog(Editor& editor, Toast& toast, bool& needsViewF
 
     DrawRectangleRounded(box, 0.06f, 8, THEME_PANEL);
     DrawRectangleRoundedLinesEx(box, 0.06f, 8, 2.0f, THEME_PANEL_BORDER);
-    DrawText("New Canvas Size", static_cast<int>(box.x + 18.0f), static_cast<int>(box.y + 18.0f), 18, THEME_TEXT);
-    DrawText("Choose a sprite grid size:", static_cast<int>(box.x + 18.0f), static_cast<int>(box.y + 48.0f), 14, THEME_TEXT_DIM);
+    drawUiText("New Canvas Size", static_cast<int>(box.x + 18.0f), static_cast<int>(box.y + 18.0f), 20, THEME_TEXT);
+    drawUiText("Choose a sprite grid size:", static_cast<int>(box.x + 18.0f), static_cast<int>(box.y + 48.0f), 15, THEME_TEXT_DIM);
 
     float buttonWidth = (boxWidth - 36.0f - 24.0f) / 4.0f;
     for (int i = 0; i < 4; i++)
@@ -385,8 +385,8 @@ void Dialogs::drawOverwriteDialog(Editor& editor, Toast& toast)
 
     DrawRectangleRounded(box, 0.06f, 8, THEME_PANEL);
     DrawRectangleRoundedLinesEx(box, 0.06f, 8, 2.0f, THEME_PANEL_BORDER);
-    DrawText("Replace existing file?", static_cast<int>(box.x + 18.0f), static_cast<int>(box.y + 18.0f), 18, THEME_TEXT);
-    DrawText(TextFormat("'%s' already exists.", nameInput.c_str()), static_cast<int>(box.x + 18.0f), static_cast<int>(box.y + 52.0f), 15, THEME_TEXT_DIM);
+    drawUiText("Replace existing file?", static_cast<int>(box.x + 18.0f), static_cast<int>(box.y + 18.0f), 20, THEME_TEXT);
+    drawUiText(TextFormat("'%s' already exists.", nameInput.c_str()), static_cast<int>(box.x + 18.0f), static_cast<int>(box.y + 52.0f), 16, THEME_TEXT_DIM);
 
     Rectangle replaceButton = { box.x + boxWidth - 196.0f, box.y + boxHeight - 46.0f, 84.0f, 32.0f };
     Rectangle cancelButton = { box.x + boxWidth - 102.0f, box.y + boxHeight - 46.0f, 84.0f, 32.0f };
@@ -416,8 +416,8 @@ void Dialogs::drawDiscardDialog(const Editor& editor, Toast& toast, bool& wantsT
 
     DrawRectangleRounded(box, 0.06f, 8, THEME_PANEL);
     DrawRectangleRoundedLinesEx(box, 0.06f, 8, 2.0f, Color{ 230, 145, 70, 255 });
-    DrawText("Discard unsaved changes?", static_cast<int>(box.x + 18.0f), static_cast<int>(box.y + 18.0f), 18, THEME_TEXT);
-    DrawText("Your recent drawing edits are not saved yet.", static_cast<int>(box.x + 18.0f), static_cast<int>(box.y + 52.0f), 14, THEME_TEXT_DIM);
+    drawUiText("Discard unsaved changes?", static_cast<int>(box.x + 18.0f), static_cast<int>(box.y + 18.0f), 20, THEME_TEXT);
+    drawUiText("Your recent drawing edits are not saved yet.", static_cast<int>(box.x + 18.0f), static_cast<int>(box.y + 52.0f), 15, THEME_TEXT_DIM);
 
     Rectangle discardButton = { box.x + boxWidth - 196.0f, box.y + boxHeight - 46.0f, 84.0f, 32.0f };
     Rectangle cancelButton = { box.x + boxWidth - 102.0f, box.y + boxHeight - 46.0f, 84.0f, 32.0f };

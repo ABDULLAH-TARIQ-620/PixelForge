@@ -17,6 +17,18 @@ enum class TopBarAction
     Export
 };
 
+// Loads the smooth UI font and custom brush sprite icon.
+void initUiTheme();
+
+// Releases the loaded UI font and brush icon texture before closing.
+void unloadUiTheme();
+
+// Draws smooth UI text using the loaded rounded font.
+void drawUiText(const char* text, int x, int y, int fontSize, Color color);
+
+// Measures text width in pixels for the loaded UI font.
+int measureUiText(const char* text, int fontSize);
+
 // Draws a checkerboard inside the given rectangle using squareSize tiles.
 void drawCheckerboard(int originX, int originY, int areaWidth, int areaHeight, int squareSize);
 
@@ -26,7 +38,7 @@ bool drawButton(Rectangle bounds, const char* label, bool isSelected);
 // Draws one button that can appear dimmed when disabled.
 bool drawActionButton(Rectangle bounds, const char* label, bool isSelected, bool isEnabled);
 
-// Draws the top bar with file, history, and view zoom controls.
+// Draws the top bar with logo sprite, file, history, and view zoom controls.
 TopBarAction drawTopBar(Rectangle bounds, Editor& editor, Rectangle drawingArea, bool canClick);
 
 // Draws the left toolbar with tool buttons, brush sizes, and shape fill toggle.

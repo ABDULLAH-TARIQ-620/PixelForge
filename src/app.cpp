@@ -20,9 +20,11 @@ static Texture2D createCanvasTexture(int width, int height)
     return texture;
 }
 
-// Initializes folders, editor state, view fit, and canvas GPU texture.
+// Initializes folders, UI assets, editor state, view fit, and canvas texture.
 App::App()
 {
+    initUiTheme();
+
     toast = { "", 0.0f, false };
     string folderError;
     if (!ensureProjectFolders(folderError))
@@ -52,10 +54,11 @@ bool App::shouldQuit() const
     return wantsToQuit;
 }
 
-// Releases the GPU texture before closing the window.
+// Releases the GPU texture and UI assets before closing the window.
 void App::unload()
 {
     UnloadTexture(canvasTexture);
+    unloadUiTheme();
 }
 
 // Computes the drawing area rectangle inside the surrounding panels.
