@@ -21,6 +21,7 @@ private:
     Rectangle computeDrawingArea() const;
     void syncTextureSize(Rectangle drawingArea);
     void triggerSave(bool forceAskName);
+    void handleCtrlShortcuts(bool isShiftDown);
     void handleShortcuts(Rectangle drawingArea);
     void handleKeyboardPan();
     void handleCanvasInput(Rectangle drawingArea);

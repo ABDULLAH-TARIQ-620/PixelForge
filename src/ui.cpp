@@ -331,7 +331,11 @@ TopBarAction drawTopBar(Rectangle bounds, Editor& editor, Rectangle drawingArea,
         DrawRectangleRounded(Rectangle{ 10.0f, (bounds.height - 22.0f) / 2.0f, 6.0f, 22.0f }, 0.5f, 4, THEME_BUTTON_ACTIVE);
     }
 
-    int titleX = hasBrushIcon ? 48 : 22;
+    int titleX = 22;
+    if (hasBrushIcon)
+    {
+        titleX = 48;
+    }
     int titleY = static_cast<int>((bounds.height - static_cast<float>(TITLE_FONT_SIZE)) / 2.0f);
     drawUiText("PixelForge", titleX, titleY, TITLE_FONT_SIZE, THEME_TEXT);
 
@@ -697,11 +701,19 @@ static const char* toolDisplayName(const Editor& editor)
     }
     if (tool == ToolType::Rectangle)
     {
-        return editor.getFilledShapes() ? "Rect (Filled)" : "Rect";
+        if (editor.getFilledShapes())
+        {
+            return "Rect (Filled)";
+        }
+        return "Rect";
     }
     if (tool == ToolType::Ellipse)
     {
-        return editor.getFilledShapes() ? "Ellipse (Filled)" : "Ellipse";
+        if (editor.getFilledShapes())
+        {
+            return "Ellipse (Filled)";
+        }
+        return "Ellipse";
     }
     if (tool == ToolType::Fill)
     {
@@ -741,8 +753,13 @@ void drawStatusBar(Rectangle bounds, const Editor& editor, Point hoveredPixel, b
         projectLabel = editor.getProjectName().c_str();
     }
 
-    const char* saveState = editor.hasUnsaved() ? "Unsaved changes" : "Saved";
-    Color stateColor = editor.hasUnsaved() ? Color{ 240, 175, 80, 255 } : Color{ 110, 200, 140, 255 };
+    const char* saveState = "Saved";
+    Color stateColor = { 110, 200, 140, 255 };
+    if (editor.hasUnsaved())
+    {
+        saveState = "Unsaved changes";
+        stateColor = Color{ 240, 175, 80, 255 };
+    }
     const char* rightInfo = TextFormat("%s  -  %s", projectLabel, saveState);
     int rightWidth = measureUiText(rightInfo, 15);
     drawUiText(rightInfo, static_cast<int>(bounds.width) - rightWidth - PANEL_PADDING - 4, textY, 15, stateColor);

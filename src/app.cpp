@@ -119,6 +119,35 @@ void App::triggerSave(bool forceAskName)
     dialogs.openSaveDialog(editor.getProjectName());
 }
 
+// Processes Ctrl+key shortcuts for files and undo/redo.
+void App::handleCtrlShortcuts(bool isShiftDown)
+{
+    if (IsKeyPressed(KEY_Z))
+    {
+        editor.undo();
+    }
+    else if (IsKeyPressed(KEY_Y))
+    {
+        editor.redo();
+    }
+    else if (IsKeyPressed(KEY_N))
+    {
+        dialogs.requestAction(PendingAction::NewCanvas, editor, toast);
+    }
+    else if (IsKeyPressed(KEY_S))
+    {
+        triggerSave(isShiftDown);
+    }
+    else if (IsKeyPressed(KEY_O))
+    {
+        dialogs.requestAction(PendingAction::OpenProject, editor, toast);
+    }
+    else if (IsKeyPressed(KEY_E))
+    {
+        dialogs.openExportDialog(editor.getProjectName());
+    }
+}
+
 // Processes keyboard shortcuts for files, history, tools, colors, grid, and zoom.
 void App::handleShortcuts(Rectangle drawingArea)
 {
@@ -127,30 +156,7 @@ void App::handleShortcuts(Rectangle drawingArea)
 
     if (isCtrlDown)
     {
-        if (IsKeyPressed(KEY_Z))
-        {
-            editor.undo();
-        }
-        else if (IsKeyPressed(KEY_Y))
-        {
-            editor.redo();
-        }
-        else if (IsKeyPressed(KEY_N))
-        {
-            dialogs.requestAction(PendingAction::NewCanvas, editor, toast);
-        }
-        else if (IsKeyPressed(KEY_S))
-        {
-            triggerSave(isShiftDown);
-        }
-        else if (IsKeyPressed(KEY_O))
-        {
-            dialogs.requestAction(PendingAction::OpenProject, editor, toast);
-        }
-        else if (IsKeyPressed(KEY_E))
-        {
-            dialogs.openExportDialog(editor.getProjectName());
-        }
+        handleCtrlShortcuts(isShiftDown);
         return;
     }
 
