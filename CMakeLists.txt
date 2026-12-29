@@ -22,6 +22,11 @@ target_compile_options(PixelForge PRIVATE -Wall -Wextra)
 target_link_libraries(PixelForge PRIVATE raylib)
 
 file(COPY "${CMAKE_SOURCE_DIR}/assets" DESTINATION "${CMAKE_BINARY_DIR}")
+add_custom_command(TARGET PixelForge POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        "${CMAKE_SOURCE_DIR}/assets"
+        "$<TARGET_FILE_DIR:PixelForge>/assets"
+)
 
 # Release builds open without a console window.
 if(CMAKE_BUILD_TYPE STREQUAL "Release")

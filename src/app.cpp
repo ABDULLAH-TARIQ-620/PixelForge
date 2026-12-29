@@ -39,6 +39,7 @@ App::App()
     wantsToQuit = false;
     wasCloseDown = false;
     needsViewFit = false;
+    isCustomCursorHidden = false;
 
     Rectangle drawingArea = computeDrawingArea();
     editor.fitToArea(drawingArea);
@@ -57,6 +58,12 @@ bool App::shouldQuit() const
 // Releases the GPU texture and UI assets before closing the window.
 void App::unload()
 {
+    if (isCustomCursorHidden)
+    {
+        ShowCursor();
+        isCustomCursorHidden = false;
+    }
+
     UnloadTexture(canvasTexture);
     unloadUiTheme();
 }
@@ -451,6 +458,20 @@ void App::frame()
     Rectangle statusBar = { 0.0f, static_cast<float>(GetScreenHeight() - STATUS_BAR_HEIGHT), static_cast<float>(GetScreenWidth()), static_cast<float>(STATUS_BAR_HEIGHT) };
 
     bool canClickPanels = !dialogs.isOpen() && !editor.isDrawing() && activeSlider == -1;
+    bool showSpriteCursor = !dialogs.isOpen()
+        && CheckCollisionPointRec(mousePos, drawingArea)
+        && hasToolCursorSprite(editor.getTool());
+
+    if (showSpriteCursor && !isCustomCursorHidden)
+    {
+        HideCursor();
+        isCustomCursorHidden = true;
+    }
+    else if (!showSpriteCursor && isCustomCursorHidden)
+    {
+        ShowCursor();
+        isCustomCursorHidden = false;
+    }
 
     BeginDrawing();
     ClearBackground(THEME_BG);
@@ -475,6 +496,11 @@ void App::frame()
     else if (topAction == TopBarAction::Export)
     {
         dialogs.openExportDialog(editor.getProjectName());
+    }
+
+    if (showSpriteCursor)
+    {
+        drawToolCursorSprite(editor.getTool(), mousePos);
     }
 
     dialogs.updateAndDraw(editor, toast, wantsToQuit, needsViewFit);

@@ -16,8 +16,46 @@ static Font uiFont;
 static bool hasCustomFont = false;
 static Texture2D brushIconTexture;
 static bool hasBrushIcon = false;
+static Texture2D eraserIconTexture;
+static bool hasEraserIcon = false;
 
-// Loads the smooth Calibri font (with fallbacks) and the PixelForge brush sprite.
+// Loads a sprite PNG, crops empty margins, and returns a crisp GPU texture.
+static bool loadCroppedSprite(const char* primaryPath, const char* fallbackPath, Texture2D& outTexture, bool setAppIcon)
+{
+    const char* chosenPath = nullptr;
+    if (FileExists(primaryPath))
+    {
+        chosenPath = primaryPath;
+    }
+    else if (FileExists(fallbackPath))
+    {
+        chosenPath = fallbackPath;
+    }
+
+    if (chosenPath == nullptr)
+    {
+        return false;
+    }
+
+    Image iconImage = LoadImage(chosenPath);
+    Rectangle bounds = GetImageAlphaBorder(iconImage, 0.01f);
+    if (bounds.width > 0.0f && bounds.height > 0.0f)
+    {
+        ImageCrop(&iconImage, bounds);
+    }
+
+    if (setAppIcon)
+    {
+        SetWindowIcon(iconImage);
+    }
+
+    outTexture = LoadTextureFromImage(iconImage);
+    SetTextureFilter(outTexture, TEXTURE_FILTER_POINT);
+    UnloadImage(iconImage);
+    return true;
+}
+
+// Loads the smooth Calibri font (with fallbacks) and the Brush/Eraser sprites.
 void initUiTheme()
 {
     const char* fontPaths[4] = {
@@ -44,29 +82,11 @@ void initUiTheme()
         uiFont = GetFontDefault();
     }
 
-    const char* spritePaths[2] = { "assets/brush.png", "exports/Brush.png" };
-    hasBrushIcon = false;
-    for (int i = 0; i < 2; i++)
-    {
-        if (FileExists(spritePaths[i]))
-        {
-            Image iconImage = LoadImage(spritePaths[i]);
-            Rectangle bounds = GetImageAlphaBorder(iconImage, 0.01f);
-            if (bounds.width > 0.0f && bounds.height > 0.0f)
-            {
-                ImageCrop(&iconImage, bounds);
-            }
-            SetWindowIcon(iconImage);
-            brushIconTexture = LoadTextureFromImage(iconImage);
-            SetTextureFilter(brushIconTexture, TEXTURE_FILTER_POINT);
-            UnloadImage(iconImage);
-            hasBrushIcon = true;
-            break;
-        }
-    }
+    hasBrushIcon = loadCroppedSprite("assets/brush.png", "exports/Brush.png", brushIconTexture, true);
+    hasEraserIcon = loadCroppedSprite("assets/eraser.png", "exports/eraser.png", eraserIconTexture, false);
 }
 
-// Releases the loaded UI font and brush icon texture before closing.
+// Releases the loaded UI font and tool sprite textures before closing.
 void unloadUiTheme()
 {
     if (hasCustomFont)
@@ -79,6 +99,12 @@ void unloadUiTheme()
     {
         UnloadTexture(brushIconTexture);
         hasBrushIcon = false;
+    }
+
+    if (hasEraserIcon)
+    {
+        UnloadTexture(eraserIconTexture);
+        hasEraserIcon = false;
     }
 }
 
@@ -107,21 +133,63 @@ int measureUiText(const char* text, int fontSize)
     return static_cast<int>(measured.x);
 }
 
-// Draws the user's pixel-art brush sprite inside destRect.
-static void drawBrushSprite(Rectangle destRect)
+// Draws a sprite texture inside destRect.
+static void drawSpriteTexture(Texture2D sprite, Rectangle destRect)
 {
-    if (!hasBrushIcon)
-    {
-        return;
-    }
-
     Rectangle source = {
         0.0f,
         0.0f,
-        static_cast<float>(brushIconTexture.width),
-        static_cast<float>(brushIconTexture.height)
+        static_cast<float>(sprite.width),
+        static_cast<float>(sprite.height)
     };
-    DrawTexturePro(brushIconTexture, source, destRect, Vector2{ 0.0f, 0.0f }, 0.0f, WHITE);
+    DrawTexturePro(sprite, source, destRect, Vector2{ 0.0f, 0.0f }, 0.0f, WHITE);
+}
+
+// Returns true when a custom sprite cursor is loaded for the given tool.
+bool hasToolCursorSprite(ToolType tool)
+{
+    if (tool == ToolType::Pencil)
+    {
+        return hasBrushIcon;
+    }
+
+    if (tool == ToolType::Eraser)
+    {
+        return hasEraserIcon;
+    }
+
+    return false;
+}
+
+// Draws the custom brush or eraser sprite with its working tip on mousePosition.
+void drawToolCursorSprite(ToolType tool, Vector2 mousePosition)
+{
+    if (tool == ToolType::Pencil && hasBrushIcon)
+    {
+        float cursorSize = 32.0f;
+        // Align the top-right paint tip of the brush sprite to mousePosition.
+        Rectangle dest = {
+            mousePosition.x - cursorSize * 0.82f,
+            mousePosition.y - cursorSize * 0.12f,
+            cursorSize,
+            cursorSize
+        };
+        drawSpriteTexture(brushIconTexture, dest);
+        return;
+    }
+
+    if (tool == ToolType::Eraser && hasEraserIcon)
+    {
+        float cursorSize = 28.0f;
+        // Align the bottom-left pink rubber corner of the eraser sprite to mousePosition.
+        Rectangle dest = {
+            mousePosition.x - cursorSize * 0.18f,
+            mousePosition.y - cursorSize * 0.82f,
+            cursorSize,
+            cursorSize
+        };
+        drawSpriteTexture(eraserIconTexture, dest);
+    }
 }
 
 // Draws a checkerboard inside the given rectangle using squareSize tiles.
@@ -203,8 +271,8 @@ bool drawActionButton(Rectangle bounds, const char* label, bool isSelected, bool
     return isHovered && IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
 }
 
-// Draws the Pencil button with the custom brush sprite icon beside its label.
-static bool drawPencilButton(Rectangle bounds, bool isSelected)
+// Draws a toolbar button with a sprite icon beside its label when available.
+static bool drawIconToolButton(Rectangle bounds, const char* label, bool isSelected, bool hasIcon, Texture2D iconTexture)
 {
     Vector2 mousePosition = GetMousePosition();
     bool isHovered = CheckCollisionPointRec(mousePosition, bounds);
@@ -225,19 +293,19 @@ static bool drawPencilButton(Rectangle bounds, bool isSelected)
     DrawRectangleRounded(bounds, 0.25f, 6, backgroundColor);
     DrawRectangleRoundedLinesEx(bounds, 0.25f, 6, 1.0f, borderColor);
 
-    if (hasBrushIcon)
+    if (hasIcon)
     {
-        drawBrushSprite(Rectangle{ bounds.x + 7.0f, bounds.y + 5.0f, 18.0f, 18.0f });
+        drawSpriteTexture(iconTexture, Rectangle{ bounds.x + 7.0f, bounds.y + 5.0f, 18.0f, 18.0f });
         int textX = static_cast<int>(bounds.x + 30.0f);
         int textY = static_cast<int>(bounds.y + (bounds.height - static_cast<float>(UI_FONT_SIZE)) / 2.0f);
-        drawUiText("Pencil", textX, textY, UI_FONT_SIZE, THEME_TEXT);
+        drawUiText(label, textX, textY, UI_FONT_SIZE, THEME_TEXT);
     }
     else
     {
-        int textWidth = measureUiText("Pencil", UI_FONT_SIZE);
+        int textWidth = measureUiText(label, UI_FONT_SIZE);
         int textX = static_cast<int>(bounds.x + (bounds.width - static_cast<float>(textWidth)) / 2.0f);
         int textY = static_cast<int>(bounds.y + (bounds.height - static_cast<float>(UI_FONT_SIZE)) / 2.0f);
-        drawUiText("Pencil", textX, textY, UI_FONT_SIZE, THEME_TEXT);
+        drawUiText(label, textX, textY, UI_FONT_SIZE, THEME_TEXT);
     }
 
     return isHovered && IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
@@ -256,7 +324,7 @@ TopBarAction drawTopBar(Rectangle bounds, Editor& editor, Rectangle drawingArea,
         Rectangle logoBadge = { 10.0f, (bounds.height - 32.0f) / 2.0f, 32.0f, 32.0f };
         DrawRectangleRounded(logoBadge, 0.25f, 6, THEME_BG);
         DrawRectangleRoundedLinesEx(logoBadge, 0.25f, 6, 1.0f, THEME_PANEL_BORDER);
-        drawBrushSprite(Rectangle{ logoBadge.x + 4.0f, logoBadge.y + 4.0f, 24.0f, 24.0f });
+        drawSpriteTexture(brushIconTexture, Rectangle{ logoBadge.x + 4.0f, logoBadge.y + 4.0f, 24.0f, 24.0f });
     }
     else
     {
@@ -365,15 +433,15 @@ void drawToolbar(Rectangle bounds, Editor& editor, bool canClick)
     drawUiText("TOOLS", PANEL_PADDING, static_cast<int>(currentY), 13, THEME_TEXT_DIM);
     currentY += 20.0f;
 
-    Rectangle pencilButton = { static_cast<float>(PANEL_PADDING), currentY, buttonWidth, static_cast<float>(BUTTON_HEIGHT) };
-    if (drawPencilButton(pencilButton, editor.getTool() == ToolType::Pencil) && canClick)
+    Rectangle brushButton = { static_cast<float>(PANEL_PADDING), currentY, buttonWidth, static_cast<float>(BUTTON_HEIGHT) };
+    if (drawIconToolButton(brushButton, "Brush", editor.getTool() == ToolType::Pencil, hasBrushIcon, brushIconTexture) && canClick)
     {
         editor.setTool(ToolType::Pencil);
     }
     currentY += static_cast<float>(BUTTON_HEIGHT + BUTTON_GAP);
 
     Rectangle eraserButton = { static_cast<float>(PANEL_PADDING), currentY, buttonWidth, static_cast<float>(BUTTON_HEIGHT) };
-    if (drawButton(eraserButton, "Eraser", editor.getTool() == ToolType::Eraser) && canClick)
+    if (drawIconToolButton(eraserButton, "Eraser", editor.getTool() == ToolType::Eraser, hasEraserIcon, eraserIconTexture) && canClick)
     {
         editor.setTool(ToolType::Eraser);
     }
@@ -617,7 +685,7 @@ static const char* toolDisplayName(const Editor& editor)
     ToolType tool = editor.getTool();
     if (tool == ToolType::Pencil)
     {
-        return "Pencil";
+        return "Brush";
     }
     if (tool == ToolType::Eraser)
     {

@@ -29,6 +29,12 @@ void drawUiText(const char* text, int x, int y, int fontSize, Color color);
 // Measures text width in pixels for the loaded UI font.
 int measureUiText(const char* text, int fontSize);
 
+// Returns true when a custom sprite cursor is loaded for the given tool.
+bool hasToolCursorSprite(ToolType tool);
+
+// Draws the custom brush or eraser sprite centered at its tip on mousePosition.
+void drawToolCursorSprite(ToolType tool, Vector2 mousePosition);
+
 // Draws a checkerboard inside the given rectangle using squareSize tiles.
 void drawCheckerboard(int originX, int originY, int areaWidth, int areaHeight, int squareSize);
 

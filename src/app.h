@@ -40,4 +40,5 @@ private:
     bool wantsToQuit;
     bool wasCloseDown;
     bool needsViewFit;
+    bool isCustomCursorHidden;
 };
