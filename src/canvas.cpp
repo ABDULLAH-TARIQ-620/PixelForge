@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Abdullah Tariq. All rights reserved.
+
 #include "canvas.h"
 
 using namespace std;

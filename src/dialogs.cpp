@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Abdullah Tariq. All rights reserved.
+
 #include <raylib.h>
 
 #include "dialogs.h"

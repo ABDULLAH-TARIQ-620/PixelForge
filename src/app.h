@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Abdullah Tariq. All rights reserved.
+
 #pragma once
 
 #include <raylib.h>
@@ -25,6 +27,7 @@ private:
     void handleShortcuts(Rectangle drawingArea);
     void handleKeyboardPan();
     void handleCanvasInput(Rectangle drawingArea);
+    void drawWorkspaceBackground(Rectangle drawingArea) const;
     void drawCanvasArea(Rectangle drawingArea, Point hoveredPixel, bool hasHoveredPixel) const;
     void drawGrid(int originX, int originY, int width, int height, int zoom) const;
     void drawHoverCursor(int originX, int originY, int zoom, Point hoveredPixel) const;

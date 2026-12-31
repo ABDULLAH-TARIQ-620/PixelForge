@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Abdullah Tariq. All rights reserved.
+
 #include <raylib.h>
 
 #include "app.h"
@@ -380,6 +382,26 @@ void App::drawHoverCursor(int originX, int originY, int zoom, Point hoveredPixel
     DrawRectangleLines(boxX, boxY, boxSize, boxSize, WHITE);
 }
 
+// Draws a studio gradient and subtle dot grid behind the canvas workspace.
+void App::drawWorkspaceBackground(Rectangle drawingArea) const
+{
+    int startX = static_cast<int>(drawingArea.x);
+    int startY = static_cast<int>(drawingArea.y);
+    int areaWidth = static_cast<int>(drawingArea.width);
+    int areaHeight = static_cast<int>(drawingArea.height);
+
+    DrawRectangleGradientV(startX, startY, areaWidth, areaHeight, THEME_WORKSPACE_TOP, THEME_WORKSPACE_BOTTOM);
+
+    const int dotSpacing = 24;
+    for (int y = startY + dotSpacing / 2; y < startY + areaHeight; y += dotSpacing)
+    {
+        for (int x = startX + dotSpacing / 2; x < startX + areaWidth; x += dotSpacing)
+        {
+            DrawRectangle(x, y, 2, 2, THEME_WORKSPACE_DOT);
+        }
+    }
+}
+
 // Draws checkerboard, canvas texture, pixel grid, hover cursor, and border.
 void App::drawCanvasArea(Rectangle drawingArea, Point hoveredPixel, bool hasHoveredPixel) const
 {
@@ -398,7 +420,9 @@ void App::drawCanvasArea(Rectangle drawingArea, Point hoveredPixel, bool hasHove
         static_cast<int>(drawingArea.height)
     );
 
-    DrawRectangle(originX + 6, originY + 6, canvasScreenWidth, canvasScreenHeight, Color{ 10, 11, 16, 130 });
+    drawWorkspaceBackground(drawingArea);
+    DrawRectangle(originX + 4, originY + 6, canvasScreenWidth + 6, canvasScreenHeight + 6, Color{ 8, 9, 14, 75 });
+    DrawRectangle(originX + 4, originY + 4, canvasScreenWidth, canvasScreenHeight, Color{ 8, 9, 14, 140 });
     drawCheckerboard(originX, originY, canvasScreenWidth, canvasScreenHeight, CHECKER_SIZE);
     DrawTextureEx(canvasTexture, origin, 0.0f, static_cast<float>(zoom), WHITE);
     drawGrid(originX, originY, visibleCanvas.getWidth(), visibleCanvas.getHeight(), zoom);

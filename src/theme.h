@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Abdullah Tariq. All rights reserved.
+
 #pragma once
 
 #include <raylib.h>
@@ -16,11 +18,14 @@ const int UI_FONT_SIZE = 16;
 const int TITLE_FONT_SIZE = 22;
 const int CHECKER_SIZE = 16;
 
-const Color THEME_BG = { 26, 27, 34, 255 };
-const Color THEME_PANEL = { 38, 40, 50, 255 };
-const Color THEME_PANEL_BORDER = { 62, 65, 80, 255 };
-const Color THEME_BUTTON = { 54, 57, 71, 255 };
-const Color THEME_BUTTON_HOVER = { 70, 74, 92, 255 };
+const Color THEME_BG = { 20, 22, 31, 255 };
+const Color THEME_WORKSPACE_TOP = { 22, 25, 38, 255 };
+const Color THEME_WORKSPACE_BOTTOM = { 34, 31, 50, 255 };
+const Color THEME_WORKSPACE_DOT = { 255, 255, 255, 18 };
+const Color THEME_PANEL = { 34, 37, 48, 255 };
+const Color THEME_PANEL_BORDER = { 58, 63, 82, 255 };
+const Color THEME_BUTTON = { 49, 53, 69, 255 };
+const Color THEME_BUTTON_HOVER = { 66, 71, 92, 255 };
 const Color THEME_BUTTON_ACTIVE = { 130, 85, 195, 255 };
 const Color THEME_ACCENT = { 120, 170, 255, 255 };
 const Color THEME_TEXT = { 238, 241, 248, 255 };
@@ -28,7 +33,7 @@ const Color THEME_TEXT_DIM = { 172, 178, 196, 255 };
 
 const Color CHECKER_LIGHT = { 215, 215, 220, 255 };
 const Color CHECKER_DARK = { 175, 175, 182, 255 };
-const Color CANVAS_BORDER = { 95, 100, 118, 255 };
+const Color CANVAS_BORDER = { 112, 120, 148, 255 };
 
 const int PALETTE_COUNT = 16;
 const Color PALETTE_COLORS[PALETTE_COUNT] = {
